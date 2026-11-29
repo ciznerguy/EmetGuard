@@ -115,6 +115,16 @@ PUT {{EmetGuardAPI_HostAddress}}/api/users/3/role?roleName=Teacher
 
 ###
 
+# גרסה 12: הפיכת משתמש ללא פעיל (צפוי: 204). משתמש לא פעיל לא יכול להיכנס
+PUT {{EmetGuardAPI_HostAddress}}/api/users/3/active?isActive=false
+
+###
+
+# החזרת המשתמש למצב פעיל (צפוי: 204)
+PUT {{EmetGuardAPI_HostAddress}}/api/users/3/active?isActive=true
+
+###
+
 # עדכון סיסמה
 PUT {{EmetGuardAPI_HostAddress}}/api/users/3/password
 Content-Type: application/json

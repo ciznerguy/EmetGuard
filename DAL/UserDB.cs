@@ -7,6 +7,7 @@ namespace DAL
     /// <summary>
     /// נוסף בגרסה 3. בגרסה 7 נוספה הצפנה חד כיוונית של הסיסמאות.
     /// בגרסה 10 נוספו הודעות בקונסולה על כל פעולה מול הטבלה. הסיסמה לא מודפסת אף פעם.
+    /// בגרסה 12 נוספו קריאת העמודה IsActive, הפיכת משתמש לפעיל או ללא פעיל, וחסימת כניסה של משתמש לא פעיל.
     /// כל השאילתות מול טבלת המשתמשים נמצאות כאן, ורק כאן.
     /// שכבת השירות לא כותבת שאילתות בעצמה: היא קוראת לפעולות של המחלקה הזו.
     /// כל פעולה פותחת חיבור משלה, מריצה שאילתה אחת וסוגרת את החיבור.
@@ -21,7 +22,7 @@ namespace DAL
         // שליפה משותפת לכל הפעולות שמחזירות משתמש:
         // טבלת המשתמשים מצורפת לטבלת התפקידים, כדי לקבל גם את שם התפקיד ולא רק את המזהה שלו
         private const string SelectUserSql = @"
-            SELECT u.UserID, u.Username, u.Email, u.PasswordHash, u.RoleID, r.RoleName, u.CreatedAt
+            SELECT u.UserID, u.Username, u.Email, u.PasswordHash, u.RoleID, r.RoleName, u.CreatedAt, u.IsActive
             FROM Users u
             INNER JOIN Roles r ON u.RoleID = r.RoleID";
 
@@ -122,6 +123,13 @@ namespace DAL
             }
 
             User user = ReadUser(reader);
+
+            // נוסף בגרסה 12: משתמש שהמנהל הפך ללא פעיל לא יכול להיכנס, גם אם הסיסמה נכונה
+            if (!user.IsActive)
+            {
+                Console.WriteLine($"[Login] Failed, user is not active: {username}");
+                return null;
+            }
 
             // בגרסה 7: בעמודת הסיסמה שמור ערך מוצפן, ולכן אי אפשר להשוות אותו לסיסמה שהוקלדה.
             // הפעולה מצפינה את הסיסמה שהוקלדה עם אותו מלח ששמור בתוך הערך, ובודקת שהתוצאה זהה.
@@ -241,6 +249,32 @@ namespace DAL
         }
 
         /// <summary>
+        /// נוסף בגרסה 12. הפיכת משתמש לפעיל או ללא פעיל. במערכת לא מוחקים משתמשים, אלא משנים את העמודה IsActive
+        /// </summary>
+        /// <returns>אמת אם המשתמש נמצא</returns>
+        public async Task<bool> SetUserActiveAsync(int userId, bool isActive)
+        {
+            string sql = "UPDATE Users SET IsActive = @IsActive WHERE UserID = @UserID;";
+
+            using var connection = new MySqlConnection(connectionString);
+            await connection.OpenAsync();
+            using var command = new MySqlCommand(sql, connection);
+            command.Parameters.AddWithValue("@IsActive", isActive);
+            command.Parameters.AddWithValue("@UserID", userId);
+
+            bool updated = await command.ExecuteNonQueryAsync() > 0;
+            if (updated)
+            {
+                Console.WriteLine($"[Users] User {userId} active = {isActive}");
+            }
+            else
+            {
+                Console.WriteLine($"[Users] Active change failed: no user with id {userId}");
+            }
+            return updated;
+        }
+
+        /// <summary>
         /// עדכון סיסמה
         /// </summary>
         /// <returns>אמת אם המשתמש נמצא</returns>
@@ -331,7 +365,7 @@ namespace DAL
                 createdAt = reader.GetDateTime(createdAtIndex);
             }
 
-            return new User(
+            User user = new User(
                 reader.GetInt32(reader.GetOrdinal("UserID")),
                 reader.GetString(reader.GetOrdinal("Username")),
                 reader.GetString(reader.GetOrdinal("Email")),
@@ -339,6 +373,10 @@ namespace DAL
                 reader.GetInt32(reader.GetOrdinal("RoleID")),
                 reader.GetString(reader.GetOrdinal("RoleName")),
                 createdAt);
+
+            // נוסף בגרסה 12: האם המשתמש פעיל. העמודה שומרת 1 או 0, והקורא הופך אותה לאמת או שקר
+            user.IsActive = reader.GetBoolean(reader.GetOrdinal("IsActive"));
+            return user;
         }
     }
 }

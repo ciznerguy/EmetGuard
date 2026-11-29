@@ -43,8 +43,9 @@ namespace DAL
 
         /// <summary>
         /// נוסף בגרסה 7.
-        /// מכניסה לבסיס נתונים חדש שני משתמשים, כדי שאפשר יהיה להיכנס לאתר מיד אחרי ההתקנה:
-        /// מנהל, ומשתמש רגיל בתפקיד תלמיד. בשניהם הסיסמה זהה לשם המשתמש, והיא נשמרת מוצפנת.
+        /// מכניסה לבסיס נתונים חדש משתמשים התחלתיים, כדי שאפשר יהיה להיכנס לאתר מיד אחרי ההתקנה:
+        /// מנהל, ומשתמש רגיל בתפקיד תלמיד. בגרסה 8 נוסף גם מורה.
+        /// בכולם הסיסמה זהה לשם המשתמש, והיא נשמרת מוצפנת.
         /// המשתמשים נוספים רק אם טבלת המשתמשים ריקה, כך שבהפעלות הבאות לא נוצרות כפילויות.
         /// </summary>
         private static async Task SeedUsersAsync(string dbConnectionString)
@@ -64,6 +65,9 @@ namespace DAL
 
             await InsertSeedUserAsync(connection, "admin", "admin@example.com", "admin", "Admin");
             await InsertSeedUserAsync(connection, "user", "user@example.com", "user", "Student");
+
+            // נוסף בגרסה 8: משתמש בתפקיד מורה, כדי שאפשר יהיה לבדוק את שלוש רמות ההרשאה
+            await InsertSeedUserAsync(connection, "teacher", "teacher@example.com", "teacher", "Teacher");
             Console.WriteLine("[DB] Seed users added");
         }
 

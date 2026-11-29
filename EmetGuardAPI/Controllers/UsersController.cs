@@ -158,6 +158,19 @@ namespace EmetGuardAPI.Controllers
             return NoContent();
         }
 
+        // נוסף בגרסה 12: הפיכת משתמש לפעיל או ללא פעיל. הערך החדש מגיע בכתובת: true או false
+        [HttpPut("{id:int}/active")]
+        public async Task<IActionResult> SetActive(int id, [FromQuery] bool isActive)
+        {
+            // אם לא עודכנה אף שורה, המשתמש לא נמצא: קוד 404
+            bool updated = await userDB.SetUserActiveAsync(id, isActive);
+            if (!updated)
+            {
+                return NotFound();
+            }
+            return NoContent();
+        }
+
         // עדכון סיסמה. גוף הבקשה: הסיסמה החדשה כמחרוזת בין מירכאות
         [HttpPut("{id:int}/password")]
         public async Task<IActionResult> UpdatePassword(int id, [FromBody] string newPassword)

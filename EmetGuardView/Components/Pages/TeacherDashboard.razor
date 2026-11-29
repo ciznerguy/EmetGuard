@@ -1,0 +1,21 @@
+@page "/teacher-dashboard"
+@inject UserSession Session
+
+@* נוסף בגרסה 8.
+   לוח הבקרה של המורה.
+   בדיקת ההרשאה כתובה בתוך הדף: אם התפקיד של המשתמש המחובר הוא מורה, מוצג התוכן של הדף.
+   אחרת, וגם לאורח שלא נכנס לחשבון, מוצגת הודעה שאין הרשאה. *@
+
+<PageTitle>Teacher Dashboard · EmetGuard</PageTitle>
+
+<div class="container py-5">
+    @if (Session.RoleName == "Teacher")
+    {
+        <h1 class="fw-bold">Teacher Dashboard</h1>
+    }
+    else
+    {
+        <h1 class="fw-bold">אין לך הרשאה לדף הזה</h1>
+        <p class="text-secondary">הדף מיועד לתפקיד אחר. אם עוד לא נכנסת לחשבון, <a href="login">היכנס כאן</a>.</p>
+    }
+</div>
