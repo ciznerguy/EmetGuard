@@ -24,6 +24,7 @@
 | 10 | הודעות בקונסולת ה-API על הגישה לבסיס הנתונים | [לעיון בקוד](https://github.com/ciznerguy/EmetGuard/tree/v10) | [מדריך הודעות בקונסולה](https://github.com/ciznerguy/EmetGuard/releases/download/v10/v10-console-logging-guide.pdf) |
 | 11 | מחלקת ולידציה משותפת: אותם כללי תקינות בדף ההרשמה וב-API | [לעיון בקוד](https://github.com/ciznerguy/EmetGuard/tree/v11) | [מדריך מחלקת ולידציה](https://github.com/ciznerguy/EmetGuard/releases/download/v11/v11-validation-guide.pdf) |
 | 12 | ניהול משתמשים בדף המנהל: טבלה, חיפוש, שינוי תפקיד ומשתמש לא פעיל | [לעיון בקוד](https://github.com/ciznerguy/EmetGuard/tree/v12) | [מדריך ניהול משתמשים](https://github.com/ciznerguy/EmetGuard/releases/download/v12/v12-user-management-guide.pdf) |
+| 13 | תמונת פרופיל בבסיס הנתונים (BLOB), דף עריכת פרופיל, תפריט אתר ותפריט משתמש | [לעיון בקוד](https://github.com/ciznerguy/EmetGuard/tree/v13) | [מדריך תמונת פרופיל](https://github.com/ciznerguy/EmetGuard/releases/download/v13/v13-profile-image-guide.pdf) · [מצגת](https://ciznerguy.github.io/EmetGuard/blob.html) |
 
 **הגשה:** [הוראות הגשה שלבים 1-9](https://github.com/ciznerguy/EmetGuard/releases/download/v7/submission-stages-1-9.pdf). קישור לפרויקט ב-GitHub וסרטון הסבר הם חובה.
 
