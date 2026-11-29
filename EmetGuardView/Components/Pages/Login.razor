@@ -114,6 +114,15 @@
 
             // שומרים את המשתמש בשירות. מכאן כל הדפים יודעים מי מחובר
             Session.Login(user);
+
+            // נוסף בגרסה 13: טעינת תמונת הפרופיל. קוד 404 אומר שלמשתמש אין תמונה,
+            // ואז הסרגל העליון יציג את האות הראשונה של שם המשתמש
+            HttpResponseMessage imageResponse = await Http.GetAsync($"api/users/{user.Id}/image");
+            if (imageResponse.IsSuccessStatusCode)
+            {
+                byte[]? image = await imageResponse.Content.ReadFromJsonAsync<byte[]>();
+                Session.SetProfileImage(image);
+            }
         }
         catch (HttpRequestException)
         {

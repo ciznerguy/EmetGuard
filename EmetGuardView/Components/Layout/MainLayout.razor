@@ -10,14 +10,48 @@
 @* סרגל עליון שנשאר צמוד לראש המסך גם בגלילה *@
 <header class="topbar sticky-top">
     <div class="container d-flex align-items-center justify-content-between py-3">
-        <Logo />
+        <div class="d-flex align-items-center gap-3">
+            @* נוסף בגרסה 13: תמונת הפרופיל בצד ימין של הסרגל.
+               אם למשתמש יש תמונה, היא מוצגת. אחרת מוצגת האות הראשונה של שם המשתמש.
+               לחיצה על התמונה פותחת תפריט. המעבר לדף אחר קורה רק כשבוחרים אפשרות בתפריט *@
+            @if (Session.IsLoggedIn)
+            {
+                <div class="position-relative">
+                    <button type="button" class="avatar" title="תפריט המשתמש" @onclick="ToggleMenu">
+                        @if (Session.ProfileImageUrl != string.Empty)
+                        {
+                            <img src="@Session.ProfileImageUrl" alt="תמונת פרופיל" />
+                        }
+                        else
+                        {
+                            <span>@GetFirstLetter()</span>
+                        }
+                    </button>
+
+                    @* התפריט מוצג רק כשהמשתנה menuOpen אמת *@
+                    @if (menuOpen)
+                    {
+                        <div class="avatar-menu shadow">
+                            <div class="avatar-menu-title">@Session.Username</div>
+                            <button type="button" class="avatar-menu-item" @onclick="GoToProfile">עריכת פרופיל</button>
+                            <button type="button" class="avatar-menu-item" @onclick="Logout">יציאה</button>
+                        </div>
+                    }
+                </div>
+            }
+            <Logo />
+        </div>
         <nav class="d-flex gap-2 align-items-center">
-            @* נוסף בגרסה 6: אם יש משתמש מחובר, מציגים ברכה עם שם המשתמש שלו וכפתור יציאה.
+            @* נוסף בגרסה 13: תפריט האתר. NavLink הוא קישור של Blazor שמסמן את הדף הנוכחי *@
+            <NavLink class="nav-link site-link" href="" Match="NavLinkMatch.All">דף הבית</NavLink>
+
+            @* נוסף בגרסה 6: אם יש משתמש מחובר, מציגים קישור ללוח הבקרה וברכה עם שם המשתמש שלו.
+               מגרסה 13 היציאה נמצאת בתפריט של תמונת הפרופיל.
                אחרת מציגים "שלום, אורח" ואת שני הכפתורים לכניסה ולהרשמה *@
             @if (Session.IsLoggedIn)
             {
+                <NavLink class="nav-link site-link" href="@GetDashboardUrl()">לוח הבקרה</NavLink>
                 <span class="fw-semibold">שלום, @Session.Username</span>
-                <button class="btn btn-outline-primary" type="button" @onclick="Logout">יציאה</button>
             }
             else
             {
@@ -65,9 +99,53 @@
         InvokeAsync(StateHasChanged);
     }
 
+    // נוסף בגרסה 13: האם תפריט המשתמש פתוח
+    private bool menuOpen;
+
+    // לחיצה על התמונה: פותחת את התפריט אם הוא סגור, וסוגרת אותו אם הוא פתוח
+    private void ToggleMenu()
+    {
+        menuOpen = !menuOpen;
+    }
+
+    // הכתובת של לוח הבקרה שמתאים לתפקיד של המשתמש, כמו אחרי הכניסה
+    private string GetDashboardUrl()
+    {
+        if (Session.RoleName == "Admin")
+        {
+            return "admin-dashboard";
+        }
+        else if (Session.RoleName == "Teacher")
+        {
+            return "teacher-dashboard";
+        }
+        else
+        {
+            return "user-dashboard";
+        }
+    }
+
+    // מעבר לדף עריכת הפרופיל
+    private void GoToProfile()
+    {
+        menuOpen = false;
+        Navigation.NavigateTo("profile");
+    }
+
+    // נוסף בגרסה 13: האות הראשונה של שם המשתמש, באות גדולה
+    private string GetFirstLetter()
+    {
+        if (Session.Username == string.Empty)
+        {
+            return "?";
+        }
+        return Session.Username.Substring(0, 1).ToUpper();
+    }
+
     // יציאה מהחשבון: מנקים את השירות וחוזרים לדף הבית
     private void Logout()
     {
+        menuOpen = false;
         Session.Logout();
         Navigation.NavigateTo("");
     }

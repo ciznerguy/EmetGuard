@@ -175,6 +175,13 @@ namespace EmetGuardAPI.Controllers
         [HttpPut("{id:int}/password")]
         public async Task<IActionResult> UpdatePassword(int id, [FromBody] string newPassword)
         {
+            // נוסף בגרסה 13: גם סיסמה חדשה חייבת לעמוד בכללים של UserValidator
+            string error = UserValidator.ValidatePassword(newPassword);
+            if (error != "")
+            {
+                return BadRequest(error);
+            }
+
             // אם לא עודכנה אף שורה, המשתמש לא נמצא: קוד 404
             bool updated = await userDB.UpdatePasswordAsync(id, newPassword);
             if (!updated)
@@ -183,6 +190,41 @@ namespace EmetGuardAPI.Controllers
             }
             return NoContent();
         }
+
+        // נוסף בגרסה 13: שליפת תמונת הפרופיל.
+        // מערך הבתים נשלח ב-JSON כמחרוזת Base64. מחזיר 404 אם למשתמש אין תמונה
+        [HttpGet("{id:int}/image")]
+        public async Task<ActionResult<byte[]>> GetProfileImage(int id)
+        {
+            byte[]? image = await userDB.GetProfileImageAsync(id);
+            if (image == null)
+            {
+                return NotFound();
+            }
+            return Ok(image);
+        }
+
+        // נוסף בגרסה 13: שמירת תמונת פרופיל. גוף הבקשה: מערך הבתים של התמונה, כמחרוזת Base64 בין מירכאות
+        [HttpPut("{id:int}/image")]
+        public async Task<IActionResult> UpdateProfileImage(int id, [FromBody] byte[] image)
+        {
+            // הגנה: תמונה ריקה או גדולה מ-1 מגה בייט לא נשמרת
+            if (image.Length == 0 || image.Length > MaxImageBytes)
+            {
+                return BadRequest("Image must be between 1 byte and 1 MB.");
+            }
+
+            // אם לא עודכנה אף שורה, המשתמש לא נמצא: קוד 404
+            bool updated = await userDB.UpdateProfileImageAsync(id, image);
+            if (!updated)
+            {
+                return NotFound();
+            }
+            return NoContent();
+        }
+
+        // הגודל המקסימלי של תמונת פרופיל: מגה בייט אחד
+        private const int MaxImageBytes = 1024 * 1024;
 
         // עדכון אימייל. גוף הבקשה: האימייל החדש כמחרוזת בין מירכאות.
         // קודם בודקים שהאימייל לא שייך למשתמש אחר

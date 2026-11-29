@@ -20,6 +20,30 @@ namespace EmetGuardView.Services
         public int RoleId { get; private set; }
         public string RoleName { get; private set; } = string.Empty;
 
+        // נוסף בגרסה 13: תמונת הפרופיל, מוכנה להצגה בתגית img.
+        // ריקה אם למשתמש אין תמונה, ואז מוצגת האות הראשונה של שם המשתמש
+        public string ProfileImageUrl { get; private set; } = string.Empty;
+
+        // נוסף בגרסה 13: שמירת תמונת הפרופיל שהגיעה מה-API כמערך של בתים.
+        // תגית img לא יודעת לקבל בתים, ולכן הופכים אותם לכתובת מסוג data:
+        // הכתובת כוללת את סוג הקובץ ואת הבתים עצמם, כתובים כטקסט בשיטת Base64
+        public void SetProfileImage(byte[]? image)
+        {
+            if (image == null)
+            {
+                ProfileImageUrl = string.Empty;
+            }
+            else
+            {
+                ProfileImageUrl = "data:image/jpeg;base64," + Convert.ToBase64String(image);
+            }
+
+            if (OnChange != null)
+            {
+                OnChange.Invoke();
+            }
+        }
+
         // האם יש משתמש מחובר. מזהה של משתמש אמיתי תמיד גדול מ-0
         public bool IsLoggedIn => UserId > 0;
 
@@ -53,6 +77,7 @@ namespace EmetGuardView.Services
             Email = string.Empty;
             RoleId = 0;
             RoleName = string.Empty;
+            ProfileImageUrl = string.Empty;
 
             // מפעילים את האירוע, כדי שכל מי שנרשם אליו יידע שהמשתמש יצא. גם כאן בודקים קודם שמישהו נרשם
             if (OnChange != null)

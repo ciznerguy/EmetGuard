@@ -31,6 +31,9 @@ namespace DAL
             // שלב ב': יצירת הטבלאות
             await CreateTablesAsync(dbConnectionString);
 
+            // נוסף בגרסה 13: עמודת תמונת הפרופיל, גם בבסיס נתונים שנוצר לפני הגרסה הזו
+            await AddProfileImageColumnAsync(dbConnectionString);
+
             // שלב ג': הכנסת נתוני ברירת מחדל לטבלת התפקידים
             await SeedRolesAsync(dbConnectionString);
 
@@ -166,6 +169,7 @@ namespace DAL
                     PasswordHash VARCHAR(255) NOT NULL,
                     RoleID INT NOT NULL,
                     IsActive BOOLEAN NOT NULL DEFAULT TRUE,
+                    ProfileImage MEDIUMBLOB NULL,
                     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (RoleID) REFERENCES Roles(RoleID) ON DELETE RESTRICT ON UPDATE CASCADE
                 ) ENGINE=InnoDB;
@@ -229,6 +233,34 @@ namespace DAL
             using var command = new MySqlCommand(createTablesSql, connection);
             await command.ExecuteNonQueryAsync();
             Console.WriteLine("[DB] All seven tables are ready");
+        }
+
+        /// <summary>
+        /// נוסף בגרסה 13.
+        /// מוסיפה לטבלת המשתמשים את העמודה ProfileImage, אם היא עוד לא קיימת.
+        /// בבסיס נתונים חדש העמודה כבר נוצרת עם הטבלה. אבל CREATE TABLE IF NOT EXISTS לא משנה טבלה שכבר קיימת,
+        /// ולכן בבסיס נתונים ישן צריך להוסיף אותה בנפרד
+        /// </summary>
+        private static async Task AddProfileImageColumnAsync(string dbConnectionString)
+        {
+            using var connection = new MySqlConnection(dbConnectionString);
+            await connection.OpenAsync();
+
+            // בודקים בטבלת המידע של השרת אם בטבלת המשתמשים כבר יש עמודה בשם הזה
+            string checkSql = @"
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Users' AND COLUMN_NAME = 'ProfileImage';";
+            using var checkCmd = new MySqlCommand(checkSql, connection);
+            long count = Convert.ToInt64(await checkCmd.ExecuteScalarAsync());
+            if (count > 0)
+            {
+                return;
+            }
+
+            string alterSql = "ALTER TABLE Users ADD COLUMN ProfileImage MEDIUMBLOB NULL;";
+            using var alterCmd = new MySqlCommand(alterSql, connection);
+            await alterCmd.ExecuteNonQueryAsync();
+            Console.WriteLine("[DB] Added column ProfileImage to Users");
         }
 
         /// <summary>

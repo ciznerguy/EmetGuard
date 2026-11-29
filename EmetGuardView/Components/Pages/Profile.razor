@@ -1,0 +1,225 @@
+@page "/profile"
+@using Model
+@inject HttpClient Http
+@inject UserSession Session
+
+@* נוסף בגרסה 13.
+   דף עריכת הפרופיל: העלאת תמונת פרופיל ושינוי סיסמה.
+   התמונה נשמרת בבסיס הנתונים בעמודה מסוג BLOB, כמערך של בתים.
+   הדרך של התמונה: הקובץ נבחר בדפדפן, מוקטן ל-300 על 300 ומומר ל-JPEG,
+   נקרא לתוך מערך של בתים, נשלח ל-API, וה-API שומר אותו בבסיס הנתונים. *@
+
+<PageTitle>עריכת פרופיל · EmetGuard</PageTitle>
+
+<div class="container py-5">
+    @if (Session.IsLoggedIn)
+    {
+        <h1 class="fw-bold mb-4">עריכת פרופיל</h1>
+
+        <div class="row g-4">
+            @* חלק 1: תמונת פרופיל *@
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 rounded-4 h-100">
+                    <div class="card-body p-4 text-center">
+                        <h2 class="h4 mb-3">תמונת פרופיל</h2>
+
+                        @* אותו עיגול כמו בסרגל העליון, רק גדול יותר.
+                           אם נבחרה תמונה חדשה שעוד לא נשמרה, מוצגת היא, כדי לראות אותה לפני השמירה *@
+                        <div class="avatar avatar-lg mx-auto mb-3">
+                            @if (selectedImageUrl != string.Empty)
+                            {
+                                <img src="@selectedImageUrl" alt="התמונה שנבחרה" />
+                            }
+                            else if (Session.ProfileImageUrl != string.Empty)
+                            {
+                                <img src="@Session.ProfileImageUrl" alt="תמונת פרופיל" />
+                            }
+                            else
+                            {
+                                <span>@GetFirstLetter()</span>
+                            }
+                        </div>
+
+                        @* רכיב מוכן של Blazor לבחירת קובץ. ברגע שנבחר קובץ, נקראת הפעולה SelectImageAsync.
+                           הבחירה רק מציגה את התמונה. היא נשמרת רק בלחיצה על כפתור השמירה *@
+                        <InputFile class="form-control" accept=".jpg,.jpeg,.png" OnChange="SelectImageAsync" disabled="@isBusy" />
+                        <p class="text-secondary small mt-2 mb-0">קובץ JPG או PNG. התמונה מוקטנת אוטומטית.</p>
+
+                        @* הכפתורים מופיעים רק אחרי שנבחרה תמונה. אם נבחרה תמונה לא נכונה, אפשר לבחור אחרת במקומה או לבטל *@
+                        @if (selectedImage != null)
+                        {
+                            <div class="d-flex gap-2 mt-3">
+                                <button class="btn btn-primary flex-fill" type="button" disabled="@isBusy" @onclick="SaveImageAsync">שמירת התמונה</button>
+                                <button class="btn btn-outline-primary flex-fill" type="button" disabled="@isBusy" @onclick="CancelImage">ביטול</button>
+                            </div>
+                        }
+
+                        @if (imageMessage != null)
+                        {
+                            <div class="alert alert-info mt-3 mb-0">@imageMessage</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @* חלק 2: שינוי סיסמה *@
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0 rounded-4 h-100">
+                    <div class="card-body p-4">
+                        <h2 class="h4 mb-3">שינוי סיסמה</h2>
+                        <form novalidate>
+                            <Field Id="new-password" Label="סיסמה חדשה" Name="newPassword" Type="password" Dir="ltr" @bind-Value="newPassword" />
+                            <Field Id="confirm-password" Label="אימות סיסמה" Name="confirmPassword" Type="password" Dir="ltr" @bind-Value="confirmPassword" />
+
+                            @if (passwordMessage != null)
+                            {
+                                <div class="alert alert-info">@passwordMessage</div>
+                            }
+
+                            <button class="btn btn-primary w-100" type="button" disabled="@isBusy" @onclick="ChangePasswordAsync">שמירת הסיסמה</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <h1 class="fw-bold">יש להיכנס לחשבון</h1>
+        <p class="text-secondary">כדי לערוך פרופיל, <a href="login">היכנס כאן</a>.</p>
+    }
+</div>
+
+@code {
+    // הגודל המקסימלי של קובץ שנקרא מהדפדפן: מגה בייט אחד, כמו בבדיקה שב-API
+    private const int MaxImageBytes = 1024 * 1024;
+
+    private string? newPassword;
+    private string? confirmPassword;
+    private string? imageMessage;
+    private string? passwordMessage;
+    private bool isBusy;
+
+    // התמונה שנבחרה ועוד לא נשמרה: הבתים עצמם, והכתובת שמציגה אותה בדף.
+    // כל עוד המשתמש לא לחץ על שמירה, היא נמצאת רק כאן ולא בבסיס הנתונים
+    private byte[]? selectedImage;
+    private string selectedImageUrl = string.Empty;
+
+    // נקראת כשהמשתמש בוחר קובץ. התמונה רק מוצגת, ועוד לא נשמרת
+    private async Task SelectImageAsync(InputFileChangeEventArgs e)
+    {
+        imageMessage = null;
+        try
+        {
+            // שלב 1: הדפדפן מקטין את התמונה ל-300 על 300 לכל היותר וממיר אותה ל-JPEG.
+            // כך כל התמונות באותו סוג, וקטנות מספיק לשמירה בבסיס הנתונים
+            IBrowserFile file = await e.File.RequestImageFileAsync("image/jpeg", 300, 300);
+
+            // שלב 2: קריאת הקובץ לתוך מערך של בתים
+            using Stream stream = file.OpenReadStream(MaxImageBytes);
+            using MemoryStream memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            selectedImage = memory.ToArray();
+
+            // הצגת התמונה בעיגול, כדי לראות אותה לפני השמירה
+            selectedImageUrl = "data:image/jpeg;base64," + Convert.ToBase64String(selectedImage);
+            imageMessage = "התמונה עוד לא נשמרה. אפשר לבחור תמונה אחרת, או ללחוץ על שמירה.";
+        }
+        catch (Exception)
+        {
+            // למשל קובץ שאינו תמונה, או קובץ גדול מדי
+            imageMessage = "לא ניתן לקרוא את הקובץ. בחרו תמונה מסוג JPG או PNG.";
+        }
+    }
+
+    // נקראת בלחיצה על "שמירת התמונה"
+    private async Task SaveImageAsync()
+    {
+        if (selectedImage == null)
+        {
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            // שלב 3: שליחה ל-API. מערך הבתים נשלח ב-JSON כמחרוזת Base64
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/users/{Session.UserId}/image", selectedImage);
+            if (response.IsSuccessStatusCode)
+            {
+                // שלב 4: עדכון השירות. התמונה מתחלפת מיד בסרגל העליון ובדף
+                Session.SetProfileImage(selectedImage);
+                selectedImage = null;
+                selectedImageUrl = string.Empty;
+                imageMessage = "התמונה נשמרה.";
+            }
+            else
+            {
+                imageMessage = "שמירת התמונה נכשלה.";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            imageMessage = "השרת לא זמין כרגע. נסו שוב בעוד רגע.";
+        }
+        isBusy = false;
+    }
+
+    // נקראת בלחיצה על "ביטול": שוכחים את התמונה שנבחרה, והתמונה השמורה חוזרת להופיע
+    private void CancelImage()
+    {
+        selectedImage = null;
+        selectedImageUrl = string.Empty;
+        imageMessage = null;
+    }
+
+    // שינוי סיסמה: אותם כללים כמו בהרשמה, בעזרת UserValidator
+    private async Task ChangePasswordAsync()
+    {
+        passwordMessage = null;
+
+        string error = UserValidator.ValidatePassword(newPassword);
+        if (error != "")
+        {
+            passwordMessage = error;
+            return;
+        }
+
+        if (newPassword != confirmPassword)
+        {
+            passwordMessage = "הסיסמה ואימות הסיסמה לא זהים.";
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/users/{Session.UserId}/password", newPassword);
+            if (response.IsSuccessStatusCode)
+            {
+                passwordMessage = "הסיסמה שונתה.";
+                newPassword = null;
+                confirmPassword = null;
+            }
+            else
+            {
+                passwordMessage = "שינוי הסיסמה נכשל.";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            passwordMessage = "השרת לא זמין כרגע. נסו שוב בעוד רגע.";
+        }
+        isBusy = false;
+    }
+
+    // האות הראשונה של שם המשתמש, באות גדולה
+    private string GetFirstLetter()
+    {
+        if (Session.Username == string.Empty)
+        {
+            return "?";
+        }
+        return Session.Username.Substring(0, 1).ToUpper();
+    }
+}

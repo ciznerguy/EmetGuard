@@ -275,6 +275,58 @@ namespace DAL
         }
 
         /// <summary>
+        /// נוסף בגרסה 13. שמירת תמונת פרופיל בעמודה ProfileImage, מסוג BLOB.
+        /// התמונה מגיעה כמערך של בתים (byte[]), ונשמרת בבסיס הנתונים כמו שהיא
+        /// </summary>
+        /// <returns>אמת אם המשתמש נמצא</returns>
+        public async Task<bool> UpdateProfileImageAsync(int userId, byte[] image)
+        {
+            string sql = "UPDATE Users SET ProfileImage = @Image WHERE UserID = @UserID;";
+
+            using var connection = new MySqlConnection(connectionString);
+            await connection.OpenAsync();
+            using var command = new MySqlCommand(sql, connection);
+            // מערך הבתים מועבר כפרמטר, בדיוק כמו טקסט או מספר
+            command.Parameters.AddWithValue("@Image", image);
+            command.Parameters.AddWithValue("@UserID", userId);
+
+            bool updated = await command.ExecuteNonQueryAsync() > 0;
+            if (updated)
+            {
+                Console.WriteLine($"[Users] Profile image of user {userId} saved ({image.Length} bytes)");
+            }
+            else
+            {
+                Console.WriteLine($"[Users] Profile image failed: no user with id {userId}");
+            }
+            return updated;
+        }
+
+        /// <summary>
+        /// נוסף בגרסה 13. שליפת תמונת הפרופיל של משתמש.
+        /// התמונה לא נמצאת בשליפה המשותפת של המשתמשים, כי אז כל רשימת משתמשים הייתה כוללת את כל התמונות
+        /// </summary>
+        /// <returns>מערך הבתים של התמונה, או ערך ריק אם אין למשתמש תמונה</returns>
+        public async Task<byte[]?> GetProfileImageAsync(int userId)
+        {
+            string sql = "SELECT ProfileImage FROM Users WHERE UserID = @UserID;";
+
+            using var connection = new MySqlConnection(connectionString);
+            await connection.OpenAsync();
+            using var command = new MySqlCommand(sql, connection);
+            command.Parameters.AddWithValue("@UserID", userId);
+
+            // התוצאה היא ערך אחד. אם אין משתמש כזה מתקבל null,
+            // ואם למשתמש אין תמונה מתקבל DBNull, כלומר ערך ריק בבסיס הנתונים
+            object? result = await command.ExecuteScalarAsync();
+            if (result == null || result == DBNull.Value)
+            {
+                return null;
+            }
+            return (byte[])result;
+        }
+
+        /// <summary>
         /// עדכון סיסמה
         /// </summary>
         /// <returns>אמת אם המשתמש נמצא</returns>
