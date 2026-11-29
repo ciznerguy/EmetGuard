@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תמונת פרופיל ב-BLOB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f6; --paper:#ffffff; --ink:#1d2433; --muted:#5b6578; --line:#d6dbe5;
+  --model:#7c4dff; --dal:#00897b; --api:#e65100; --view:#1e6fd9; --db:#5d4037;
+  --ok:#2e7d32; --bad:#c62828; --soft:#f4f6fa; --code:#1e2230;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:Heebo,Arial,sans-serif;color:var(--ink);overflow:hidden}
+#stage{position:absolute;width:1280px;height:720px;left:50%;top:50%;transform-origin:center center}
+.slide{position:absolute;inset:0;background:var(--paper);border-radius:14px;box-shadow:0 10px 40px rgba(20,30,60,.15);padding:46px 60px 40px;display:none;overflow:hidden}
+.slide.active{display:block}
+.slide h2{margin:0 0 6px;font-size:38px;font-weight:800}
+.slide .sub{color:var(--muted);font-size:20px;margin:0 0 22px}
+.cover .num{color:#8f9bb8}
+.num{position:absolute;left:28px;bottom:18px;color:var(--muted);font-size:15px}
+.b-model{background:var(--model)} .b-dal{background:var(--dal)} .b-api{background:var(--api)} .b-view{background:var(--view)} .b-db{background:var(--db)}
+code{font-family:Consolas,"Courier New",monospace;background:var(--soft);padding:1px 6px;border-radius:5px;direction:ltr;unicode-bidi:isolate;font-size:.92em}
+pre{direction:ltr;text-align:left;background:var(--code);color:#e8ecf5;border-radius:10px;padding:16px 20px;font-size:17px;line-height:1.55;margin:0;white-space:pre;font-family:Consolas,"Courier New",monospace}
+pre .k{color:#7fb0ff} pre .s{color:#ffcf7a} pre .c{color:#7d8799} pre .t{color:#6fe0c8}
+pre .hl{display:inline-block;width:100%;border-radius:4px}
+.slide.active pre .hl.flash{animation-name:hlflash}
+@keyframes hlflash{0%{background:transparent}30%{background:rgba(127,176,255,.40)}100%{background:rgba(127,176,255,.14)}}
+.row{display:flex;gap:26px;align-items:flex-start}
+.col{flex:1}
+ul.pts{margin:0;padding:0 22px 0 0;font-size:22px;line-height:1.6}
+ul.pts li{margin-bottom:6px}
+.remember{position:absolute;right:60px;left:60px;bottom:46px;background:#fff8e1;border:2px solid #ffca28;border-radius:10px;padding:10px 18px;font-size:19px}
+.remember b{color:#b26a00}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:19px;line-height:1.5}
+table.t{border-collapse:collapse;width:100%;font-size:20px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}
+table.t th{background:var(--soft)}
+.yes{color:var(--ok);font-weight:700} .no{color:var(--bad);font-weight:700}
+
+/* אנימציות: מתחילות בכל פעם שהשקף נפתח */
+.slide.active .in{animation:fadeUp .6s both;animation-delay:var(--d,0s)}
+.slide.active .pop{animation:pop .5s both;animation-delay:var(--d,0s)}
+.slide.active .drop{animation:drop .7s cubic-bezier(.2,1.4,.4,1) both;animation-delay:var(--d,0s)}
+.slide.active .grow{animation:grow .7s both;animation-delay:var(--d,0s);transform-origin:right center}
+.slide.active .flash{animation:flash 1s both;animation-delay:var(--d,0s)}
+.slide.active .shake{animation:shake .5s both;animation-delay:var(--d,0s)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes drop{from{opacity:0;transform:translateY(-120px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes flash{0%{background:transparent}30%{background:rgba(255,214,0,.45)}100%{background:rgba(255,214,0,.18)}}
+@keyframes shake{0%{opacity:0}20%{opacity:1;transform:translateX(0)}40%{transform:translateX(-10px)}60%{transform:translateX(10px)}80%{transform:translateX(-6px)}100%{opacity:1;transform:none}}
+
+/* זרימה */
+.flow{display:flex;align-items:center}
+.node{min-width:150px;padding:14px 12px;border-radius:12px;color:#fff;text-align:center;font-weight:700;font-size:19px;box-shadow:0 4px 12px rgba(0,0,0,.12);position:relative;z-index:2}
+.node small{display:block;font-weight:400;font-size:14px;opacity:.92}
+.link{flex:1;height:6px;background:var(--line);position:relative;margin:0 4px;border-radius:3px}
+.dot{position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;opacity:0}
+.slide.active .dot.go{animation:goL var(--t,1s) linear both;animation-delay:var(--d,0s)}
+.slide.active .dot.stop{animation:goStop var(--t,1s) ease-out both;animation-delay:var(--d,0s)}
+@keyframes goL{0%{right:-10px;opacity:1}95%{opacity:1}100%{right:calc(100% - 10px);opacity:0}}
+@keyframes goStop{0%{right:-10px;opacity:1}100%{right:40%;opacity:1}}
+
+/* טופס מדומה */
+.form{width:420px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:0 6px 20px rgba(20,30,60,.08)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.field .box{border:2px solid var(--line);border-radius:8px;padding:7px 12px;font-size:19px;direction:ltr;text-align:right;font-family:Consolas,monospace;display:flex;justify-content:space-between;align-items:center}
+.field .mark{font-family:Heebo,Arial;font-weight:800;font-size:20px}
+.err{background:#fdecea;border:1px solid #f5c2bd;color:var(--bad);border-radius:8px;padding:8px 12px;font-size:17px}
+.okmsg{background:#e8f5e9;border:1px solid #b7dfb9;color:var(--ok);border-radius:8px;padding:8px 12px;font-size:17px}
+
+.big{font-size:26px;line-height:1.5}
+.pill{display:inline-block;padding:4px 14px;border-radius:20px;font-weight:700;font-size:17px;color:#fff}
+
+/* ניווט */
+#nav{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10}
+#nav button{font-family:inherit;font-size:15px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
+#bar{position:fixed;top:0;right:0;height:4px;background:var(--model);transition:width .3s;z-index:10}
+@media print{#nav,#bar{display:none}}
+
+/* תצוגה בלי סקריפטים (למשל בתצוגה מקדימה של קבצים): כל השקפים אחד מתחת לשני, בלי אנימציות */
+html:not(.js),html:not(.js) body{overflow:auto;height:auto}
+html:not(.js) #stage{position:static;transform:none;margin:20px auto;height:auto}
+html:not(.js) .slide{display:block;position:relative;height:720px;margin-bottom:24px}
+html:not(.js) #nav,html:not(.js) #bar{display:none}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+
+<style>
+/* תוספות למצגת של גרסה 13 */
+.av{width:64px;height:64px;border-radius:50%;background:#0B5C55;color:#fff;font-weight:800;font-size:30px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.av.lg{width:150px;height:150px;font-size:70px}
+.av.photo{background:linear-gradient(160deg,#ffcf7a 0%,#ff8a65 45%,#6d4c41 46%,#8d6e63 100%)}
+.bytes{direction:ltr;font-family:Consolas,monospace;font-size:22px;display:flex;flex-wrap:wrap;gap:8px}
+.bytes span{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+.bytes span.h{background:#fff3c4;border-color:#ffca28}
+.menu{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(20,30,60,.16);width:230px;padding:6px;font-size:19px}
+.menu div{padding:8px 12px;border-radius:6px}
+.menu .t{font-weight:800;border-bottom:1px solid var(--line);border-radius:0;margin-bottom:4px}
+.menu .on{background:#DDF0EC}
+.topbar{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px 20px;background:#fff}
+.btnx{display:inline-block;border-radius:8px;padding:7px 16px;font-size:18px;font-weight:700}
+.btnx.p{background:#0B5C55;color:#fff}
+.btnx.o{border:2px solid #0B5C55;color:#0B5C55}
+.bits{direction:ltr;font-family:Consolas,monospace;font-size:21px;letter-spacing:1px}
+.node.b-json{background:#455a64}
+</style>
+
+<!-- 1 שער -->
+<section class="slide cover" style="background:linear-gradient(135deg,#141a2b 0%,#1e2a4a 60%,#2b2350 100%);color:#fff;padding:0">
+  <div style="position:absolute;right:80px;top:140px;width:640px">
+    <div class="in" style="--d:.2s;display:inline-block;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 16px;font-size:18px;color:#c9d3ea">גרסה 13</div>
+    <h1 class="in" style="--d:.4s;font-size:64px;line-height:1.15;margin:22px 0 0;font-weight:800">תמונת פרופיל<br>בבסיס הנתונים</h1>
+    <div class="grow" style="--d:.9s;width:140px;height:6px;border-radius:3px;margin:26px 0;background:linear-gradient(90deg,var(--db),var(--api),var(--view))"></div>
+    <p class="in" style="--d:1.1s;font-size:30px;margin:0;font-weight:500">מה זה BLOB, ואיך תמונה נכנסת לטבלה<br>ויוצאת ממנה בחזרה</p>
+    <p class="in" style="--d:1.5s;font-size:18px;margin:34px 0 0;color:#8f9bb8">כיתה יב · תשפ"ז · דוגמה: EmetGuard</p>
+  </div>
+  <div style="position:absolute;left:140px;top:200px;display:flex;flex-direction:column;align-items:center;gap:26px">
+    <div style="position:relative;width:150px;height:150px">
+      <div class="av lg pop" style="--d:1.2s;position:absolute;inset:0">G</div>
+      <div class="av lg photo pop" style="--d:2.6s;position:absolute;inset:0"></div>
+    </div>
+    <div class="in" style="--d:3.0s;font-family:Consolas,monospace;direction:ltr;color:#ffcf7a;font-size:20px">ProfileImage MEDIUMBLOB</div>
+  </div>
+</section>
+
+<!-- 2 מה בונים -->
+<section class="slide">
+  <h2>מה בונים בגרסה הזו</h2>
+  <p class="sub">עיגול קטן בראש כל דף, תפריט, ודף עריכת פרופיל</p>
+  <div class="topbar in" style="--d:.2s">
+    <div style="display:flex;align-items:center;gap:16px">
+      <div class="av pop" style="--d:.8s">A</div>
+      <b style="font-size:24px;direction:ltr">EmetGuard</b>
+    </div>
+    <div style="display:flex;gap:22px;font-size:20px;align-items:center">
+      <span>דף הבית</span><span style="color:#0B5C55;font-weight:800">לוח הבקרה</span><span>שלום, admin</span>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <div style="width:260px;margin-right:4px">
+      <div class="menu drop" style="--d:1.4s">
+        <div class="t">admin</div>
+        <div class="on">עריכת פרופיל</div>
+        <div>יציאה</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card in" style="--d:2.0s;margin-bottom:12px"><b>אין תמונה?</b> מוצגת האות הראשונה של שם המשתמש. אין תמונת ברירת מחדל.</div>
+      <div class="card in" style="--d:2.4s;margin-bottom:12px"><b>לחיצה על העיגול</b> פותחת תפריט. עוברים דף רק כשבוחרים אפשרות.</div>
+      <div class="card in" style="--d:2.8s"><b>תפריט האתר</b> בסרגל: "דף הבית" ו"לוח הבקרה". הדף הנוכחי מודגש.</div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:3.4s"><b>החידוש האמיתי:</b> התמונה נשמרת <b>בתוך הטבלה</b>, בעמודה חדשה ב-Users. לא בתיקייה ולא בקובץ.</div>
+</section>
+
+<!-- 3 תמונה היא בתים -->
+<section class="slide">
+  <h2>מה זו בעצם תמונה?</h2>
+  <p class="sub">לא "ציור". רצף ארוך של בתים, ובית הוא מספר בין 0 ל-255</p>
+  <div class="row" style="align-items:center;margin-top:10px">
+    <div class="av lg photo pop" style="--d:.2s;flex-shrink:0"></div>
+    <div style="font-size:60px;color:var(--muted)" class="in" >←</div>
+    <div class="col">
+      <div class="bytes">
+        <span class="h pop" style="--d:.8s">FF</span><span class="h pop" style="--d:.9s">D8</span><span class="pop" style="--d:1.0s">FF</span><span class="pop" style="--d:1.1s">E0</span><span class="pop" style="--d:1.2s">00</span><span class="pop" style="--d:1.3s">10</span><span class="pop" style="--d:1.4s">4A</span><span class="pop" style="--d:1.5s">46</span><span class="pop" style="--d:1.6s">49</span><span class="pop" style="--d:1.7s">46</span><span class="pop" style="--d:1.8s">00</span><span class="pop" style="--d:1.9s">01</span><span class="pop" style="--d:2.0s">01</span><span class="pop" style="--d:2.1s">00</span><span class="pop" style="--d:2.2s">48</span><span class="pop" style="--d:2.3s">00</span><span class="pop" style="--d:2.4s">48</span><span class="pop" style="--d:2.5s">...</span>
+      </div>
+      <p class="in" style="--d:2.8s;font-size:21px">כל קובץ JPEG מתחיל בבתים <code>FF D8</code>. כך תוכנה יודעת שזו תמונה.<br>תמונת פרופיל קטנה: בערך 20,000 בתים.</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:24px">
+    <div class="col card in" style="--d:3.2s"><b>ב-C#:</b> רצף בתים הוא <code>byte[]</code>, מערך של בתים.</div>
+    <div class="col card in" style="--d:3.5s"><b>בבסיס הנתונים:</b> צריך סוג עמודה שיודע לשמור בתים כמו שהם.</div>
+  </div>
+  <div class="remember in" style="--d:4.0s"><b>השאלה של היום:</b> איך מכניסים את ה-<code>byte[]</code> הזה לטבלה, ואיך מוציאים אותו בחזרה ומציגים בדף?</div>
+</section>
+
+<!-- 4 מה זה BLOB -->
+<section class="slide">
+  <h2>BLOB: Binary Large Object</h2>
+  <p class="sub">"עצם בינארי גדול". עמודה ששומרת בתים בלי לנסות להבין אותם</p>
+  <div class="row">
+    <div class="col">
+      <table class="t in" style="--d:.3s">
+        <tr><th>סוג</th><th>עד</th><th>מתאים ל</th></tr>
+        <tr class="in" style="--d:.7s"><td><code>BLOB</code></td><td>64KB</td><td>קטן מדי לרוב התמונות</td></tr>
+        <tr class="flash" style="--d:1.3s"><td><code>MEDIUMBLOB</code></td><td>16MB</td><td><b>תמונת פרופיל. בחרנו בו</b></td></tr>
+        <tr class="in" style="--d:1.0s"><td><code>LONGBLOB</code></td><td>4GB</td><td>קבצים ענקיים</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card in" style="--d:1.8s;margin-bottom:12px">בסיס הנתונים <b>לא יודע שזו תמונה</b>. הוא שומר את הבתים ומחזיר אותם בדיוק כפי שקיבל.</div>
+      <div class="card in" style="--d:2.2s;margin-bottom:12px">אפשר לשמור כך כל קובץ: PDF, קובץ קול, מסמך.</div>
+      <div class="card in" style="--d:2.6s"><b>ב-C# העמודה הזו היא</b> <code>byte[]</code>. קוראים ממנה <code>byte[]</code> ושולחים אליה <code>byte[]</code>.</div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:3.2s"><b>להשוואה:</b> <code>VARCHAR</code> שומר תווים ויודע מה הם. <code>BLOB</code> שומר בתים ולא מתעניין במה שהם מייצגים.</div>
+</section>
+
+<!-- 5 שתי דרכים -->
+<section class="slide">
+  <h2>שתי דרכים לשמור תמונות</h2>
+  <p class="sub">שתיהן נכונות. צריך לדעת למה בחרתם</p>
+  <div class="row" style="margin-top:20px">
+    <div class="col card in" style="--d:.3s;border-top:6px solid var(--db)">
+      <div class="pill b-db" style="font-size:20px">התמונה בטבלה (BLOB)</div>
+      <ul class="pts" style="font-size:20px;margin-top:12px">
+        <li>הכל במקום אחד</li>
+        <li>גיבוי של בסיס הנתונים כולל את התמונות</li>
+        <li>החלפת שרת לא מאבדת קבצים</li>
+        <li>בסיס הנתונים גדל</li>
+      </ul>
+    </div>
+    <div class="col card in" style="--d:.9s;border-top:6px solid var(--view)">
+      <div class="pill b-view" style="font-size:20px">קובץ בתיקייה + כתובת בטבלה</div>
+      <ul class="pts" style="font-size:20px;margin-top:12px">
+        <li>בסיס הנתונים נשאר קטן</li>
+        <li>מתאים לקבצים גדולים ורבים</li>
+        <li>צריך לנהל תיקייה או שירות אחסון</li>
+        <li>ב-Render הקבצים נמחקים בכל פרסום מחדש</li>
+      </ul>
+    </div>
+  </div>
+  <div class="remember pop" style="--d:1.8s;font-size:21px"><b>ב-EmetGuard:</b> תמונת פרופיל קטנה, אחת לכל משתמש, ואתר שרץ ב-Render. לכן BLOB.</div>
+</section>
+
+<!-- 6 העמודה -->
+<section class="slide">
+  <h2>עמודה חדשה בטבלת Users</h2>
+  <p class="sub">בטבלה חדשה זה פשוט. בטבלה שכבר קיימת צריך עוד צעד</p>
+  <div class="row">
+    <pre class="in" style="--d:.2s;flex:1;font-size:16px">CREATE TABLE IF NOT EXISTS Users (
+    ...
+    IsActive BOOLEAN NOT NULL DEFAULT TRUE,
+<span class="hl flash" style="--d:1.0s">    ProfileImage MEDIUMBLOB NULL,</span>
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ...
+);</pre>
+    <div class="col">
+      <div class="card in" style="--d:1.4s"><code>NULL</code> = מותר להשאיר ריק. משתמש חדש מתחיל בלי תמונה.</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:18px">
+    <div class="col card in" style="--d:2.0s;border-right:6px solid var(--bad)"><b>הבעיה:</b> <code>IF NOT EXISTS</code> לא נוגע בטבלה שכבר קיימת. בבסיס נתונים מגרסה קודמת העמודה חסרה.<br><br><b>הפתרון:</b> <b>(1)</b> בודקים אם העמודה קיימת. <b>(2)</b> אם לא, מוסיפים אותה עם <code>ALTER TABLE</code>.</div>
+    <pre class="in" style="--d:2.6s;flex:1.2;font-size:15.5px"><span class="c">-- (1)</span>
+SELECT COUNT(*) FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = <span class="s">'Users'</span> AND COLUMN_NAME = <span class="s">'ProfileImage'</span>;
+
+<span class="c">-- (2)</span>
+<span class="hl flash" style="--d:3.4s">ALTER TABLE Users ADD COLUMN ProfileImage MEDIUMBLOB NULL;</span></pre>
+  </div>
+</section>
+
+<!-- 7 DAL -->
+<section class="slide">
+  <h2>DAL: שמירה ושליפה</h2>
+  <p class="sub">שאילתות רגילות. רק הסוג של הערך חדש: <code>byte[]</code></p>
+  <div class="row">
+    <pre class="in" style="--d:.2s;flex:1;font-size:14.5px"><span class="k">public async</span> Task&lt;<span class="k">bool</span>&gt; <span class="t">UpdateProfileImageAsync</span>(<span class="k">int</span> userId, <span class="k">byte</span>[] image)
+{
+    <span class="k">string</span> sql = <span class="s">"UPDATE Users SET ProfileImage = @Image</span>
+<span class="s">                   WHERE UserID = @UserID;"</span>;
+    ...
+<span class="hl flash" style="--d:1.0s">    command.Parameters.AddWithValue(<span class="s">"@Image"</span>, image);</span>
+    command.Parameters.AddWithValue(<span class="s">"@UserID"</span>, userId);
+    ...
+}</pre>
+    <pre class="in" style="--d:.6s;flex:1;font-size:14.5px"><span class="k">public async</span> Task&lt;<span class="k">byte</span>[]?&gt; <span class="t">GetProfileImageAsync</span>(<span class="k">int</span> userId)
+{
+    <span class="k">string</span> sql = <span class="s">"SELECT ProfileImage FROM Users</span>
+<span class="s">                   WHERE UserID = @UserID;"</span>;
+    ...
+    <span class="k">object</span>? result = <span class="k">await</span> command.ExecuteScalarAsync();
+<span class="hl flash" style="--d:2.0s">    <span class="k">if</span> (result == <span class="k">null</span> || result == DBNull.Value)
+    {
+        <span class="k">return null</span>;
+    }</span>
+<span class="hl flash" style="--d:2.8s">    <span class="k">return</span> (<span class="k">byte</span>[])result;</span>
+}</pre>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <div class="col card in" style="--d:2.2s"><code>null</code>: אין משתמש כזה.<br><code>DBNull.Value</code>: יש משתמש, והעמודה ריקה.</div>
+    <div class="col card in" style="--d:3.2s"><b>התמונה לא ב-SelectUserSql.</b> אחרת רשימת כל המשתמשים בדף המנהל הייתה מושכת את כל התמונות.</div>
+  </div>
+</section>
+
+<!-- 8 Base64 -->
+<section class="slide">
+  <h2>איך בתים עוברים ב-JSON? Base64</h2>
+  <p class="sub">JSON הוא טקסט. בתים צריך קודם לכתוב כתווים רגילים</p>
+  <table class="t in" style="--d:.2s;font-size:20px">
+    <tr><td style="width:300px"><b>3 בתים</b> (24 ביטים)</td><td dir="ltr" style="text-align:left"><span class="bits"><span style="background:#fff3c4;padding:2px 8px;border-radius:5px">FF</span> &nbsp; <span style="background:#fff3c4;padding:2px 8px;border-radius:5px">D8</span> &nbsp; <span style="background:#fff3c4;padding:2px 8px;border-radius:5px">FF</span></span></td></tr>
+    <tr class="in" style="--d:1.0s"><td>בביטים</td><td dir="ltr" style="text-align:left"><span class="bits">11111111 11011000 11111111</span></td></tr>
+    <tr class="in" style="--d:2.0s"><td>מחלקים ל-4 קבוצות של 6 ביטים</td><td dir="ltr" style="text-align:left"><span class="bits" style="color:var(--api)">111111 111101 100011 111111</span></td></tr>
+    <tr class="flash" style="--d:3.0s"><td><b>כל קבוצה היא תו</b></td><td dir="ltr" style="text-align:left"><span class="bits" style="color:var(--ok);font-size:28px;font-weight:700">/ &nbsp; 9 &nbsp; j &nbsp; /</span></td></tr>
+  </table>
+  <div class="row" style="margin-top:18px">
+    <div class="col card in" style="--d:3.6s"><b>כל 3 בתים הופכים ל-4 תווים</b> מתוך 64: אותיות, ספרות, <code>+</code> ו-<code>/</code>. התמונה גדלה בערך בשליש.</div>
+    <div class="col card in" style="--d:4.0s"><b>לא כותבים את זה בעצמנו.</b> ASP.NET הופך <code>byte[]</code> ל-Base64 בשליחה, וחזרה ל-<code>byte[]</code> בקבלה.</div>
+  </div>
+  <pre class="pop" style="--d:4.6s;margin-top:16px;font-size:17px;display:inline-block"><span class="s">"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U..."</span></pre>
+</section>
+
+<!-- 9 API -->
+<section class="slide">
+  <h2>שתי נקודות קצה ב-API</h2>
+  <p class="sub">באותו בקר של המשתמשים</p>
+  <div class="row">
+    <pre class="in" style="--d:.2s;flex:1;font-size:14.5px">[HttpGet(<span class="s">"{id:int}/image"</span>)]
+<span class="k">public async</span> Task&lt;ActionResult&lt;<span class="k">byte</span>[]&gt;&gt; <span class="t">GetProfileImage</span>(<span class="k">int</span> id)
+{
+    <span class="k">byte</span>[]? image = <span class="k">await</span> userDB.GetProfileImageAsync(id);
+<span class="hl flash" style="--d:1.0s">    <span class="k">if</span> (image == <span class="k">null</span>)
+    {
+        <span class="k">return</span> NotFound();   <span class="c">// 404</span>
+    }</span>
+    <span class="k">return</span> Ok(image);
+}</pre>
+    <pre class="in" style="--d:.6s;flex:1;font-size:14.5px">[HttpPut(<span class="s">"{id:int}/image"</span>)]
+<span class="k">public async</span> Task&lt;IActionResult&gt; <span class="t">UpdateProfileImage</span>(
+    <span class="k">int</span> id, [FromBody] <span class="k">byte</span>[] image)
+{
+<span class="hl flash" style="--d:2.0s">    <span class="k">if</span> (image.Length == <span class="s">0</span> || image.Length &gt; MaxImageBytes)
+    {
+        <span class="k">return</span> BadRequest(...);   <span class="c">// 400</span>
+    }</span>
+    <span class="k">bool</span> updated = <span class="k">await</span> userDB.UpdateProfileImageAsync(id, image);
+    ...
+    <span class="k">return</span> NoContent();          <span class="c">// 204</span>
+}</pre>
+  </div>
+  <table class="t in" style="--d:2.8s;margin-top:18px">
+    <tr><th>בקשה</th><th>תשובה</th></tr>
+    <tr><td><code>GET api/users/1/image</code></td><td>יש תמונה: 200 ומחרוזת Base64. אין תמונה: 404</td></tr>
+    <tr><td><code>PUT api/users/1/image</code></td><td>נשמר: 204. ריקה או גדולה מ-1MB: 400. אין משתמש: 404</td></tr>
+  </table>
+</section>
+
+<!-- 10 הדרך הלוך -->
+<section class="slide">
+  <h2>הדרך של התמונה: מהדפדפן לטבלה</h2>
+  <p class="sub">בכל תחנה התמונה באותו תוכן, רק בצורה אחרת</p>
+  <div class="flow in" style="--d:.2s;margin-top:30px">
+    <div class="node" style="background:#455a64">קובץ<small>JPG או PNG</small></div>
+    <div class="link"><div class="dot go" style="background:var(--api);--d:.8s;--t:.7s"></div></div>
+    <div class="node b-view">התצוגה<small dir="ltr">byte[]</small></div>
+    <div class="link"><div class="dot go" style="background:var(--api);--d:1.5s;--t:.7s"></div></div>
+    <div class="node b-json">JSON<small>Base64</small></div>
+    <div class="link"><div class="dot go" style="background:var(--api);--d:2.2s;--t:.7s"></div></div>
+    <div class="node b-api">API<small dir="ltr">byte[]</small></div>
+    <div class="link"><div class="dot go" style="background:var(--api);--d:2.9s;--t:.7s"></div></div>
+    <div class="node b-db">MySQL<small>MEDIUMBLOB</small></div>
+  </div>
+  <div class="row" style="margin-top:26px">
+  <pre class="in" style="--d:3.4s;flex:1.7;font-size:15px"><span class="c">// (1)</span>
+IBrowserFile file = <span class="k">await</span> e.File.RequestImageFileAsync(<span class="s">"image/jpeg"</span>, <span class="s">300</span>, <span class="s">300</span>);
+
+<span class="c">// (2)</span>
+<span class="k">using</span> Stream stream = file.OpenReadStream(MaxImageBytes);
+<span class="k">using</span> MemoryStream memory = <span class="k">new</span> MemoryStream();
+<span class="k">await</span> stream.CopyToAsync(memory);
+selectedImage = memory.ToArray();
+
+<span class="c">// (3)</span>
+<span class="k">await</span> Http.PutAsJsonAsync(<span class="s">$"api/users/{Session.UserId}/image"</span>,
+                         selectedImage);</pre>
+    <div class="col">
+      <div class="card in" style="--d:3.8s;margin-bottom:10px"><b>(1)</b> הדפדפן מקטין ל-300 על 300 וממיר ל-JPEG. תמונה של 5MB מהטלפון יוצאת בערך 20KB.</div>
+      <div class="card in" style="--d:4.2s;margin-bottom:10px"><b>(2)</b> קוראים את הקובץ ומקבלים <code>byte[]</code>.</div>
+      <div class="card in" style="--d:4.6s"><b>(3)</b> רק בלחיצה על "שמירת התמונה": שליחה ל-API.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 הדרך חזרה -->
+<section class="slide">
+  <h2>הדרך חזרה: מהטבלה לתגית img</h2>
+  <p class="sub">תגית img לא מקבלת בתים. היא מקבלת כתובת</p>
+  <div class="flow in" style="--d:.2s;margin-top:26px">
+    <div class="node b-db">MySQL<small>MEDIUMBLOB</small></div>
+    <div class="link"><div class="dot go" style="background:var(--ok);--d:.8s;--t:.7s"></div></div>
+    <div class="node b-api">API<small dir="ltr">byte[]</small></div>
+    <div class="link"><div class="dot go" style="background:var(--ok);--d:1.5s;--t:.7s"></div></div>
+    <div class="node b-json">JSON<small>Base64</small></div>
+    <div class="link"><div class="dot go" style="background:var(--ok);--d:2.2s;--t:.7s"></div></div>
+    <div class="node b-view">התצוגה<small dir="ltr">byte[]</small></div>
+    <div class="link"><div class="dot go" style="background:var(--ok);--d:2.9s;--t:.7s"></div></div>
+    <div class="node" style="background:#0B5C55">&lt;img&gt;<small>data URL</small></div>
+  </div>
+  <div class="card pop" style="--d:3.4s;margin-top:24px;direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:22px">
+    <span style="color:var(--view)">data:</span><span style="color:var(--api)">image/jpeg</span><span style="color:var(--muted)">;base64,</span><span style="color:var(--ok)">/9j/4AAQSkZJRgABAQ...</span>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <div class="col card in" style="--d:3.9s"><b>data URL:</b> כתובת שהקובץ עצמו כתוב בתוכה. סוג הקובץ, ואחרי הפסיק הבתים ב-Base64.</div>
+    <pre class="in" style="--d:4.3s;flex:1.3;font-size:15px">ProfileImageUrl = <span class="s">"data:image/jpeg;base64,"</span>
+                + Convert.ToBase64String(image);</pre>
+  </div>
+  <div class="remember in" style="--d:4.9s"><b>מתי זה קורה?</b> מיד אחרי הכניסה (<code>Login.razor</code>), ואחרי כל שמירה. 404 = אין תמונה, ואז מציגים אות.</div>
+</section>
+
+<!-- 12 שמירה רק בלחיצה -->
+<section class="slide">
+  <h2>בחירה, שמירה וביטול</h2>
+  <p class="sub">בחירת קובץ רק מציגה אותו. בבסיס הנתונים לא משתנה כלום עד הלחיצה</p>
+  <div class="row" style="align-items:center;margin-top:10px">
+    <div class="card in" style="--d:.2s;width:360px;text-align:center">
+      <div style="position:relative;width:150px;height:150px;margin:0 auto 14px">
+        <div class="av lg pop" style="--d:.5s;position:absolute;inset:0">A</div>
+        <div class="av lg photo pop" style="--d:1.4s;position:absolute;inset:0"></div>
+      </div>
+      <div class="okmsg in" style="--d:1.8s;background:#eef3fa;border-color:#c9d8f0;color:var(--ink)">התמונה עוד לא נשמרה.</div>
+      <div class="in" style="--d:2.2s;margin-top:12px;display:flex;gap:8px;justify-content:center"><span class="btnx p">שמירת התמונה</span><span class="btnx o">ביטול</span></div>
+    </div>
+    <div class="col">
+      <table class="t in" style="--d:2.6s">
+        <tr><th>פעולה</th><th>מה קורה</th><th>בטבלה</th></tr>
+        <tr><td>בחירת קובץ</td><td>נשמר במשתנה <code>selectedImage</code> ומוצג</td><td class="no">אין שינוי</td></tr>
+        <tr><td>בחירת קובץ אחר</td><td>מחליף את הקודם במשתנה</td><td class="no">אין שינוי</td></tr>
+        <tr><td>ביטול</td><td>המשתנה מתרוקן, התמונה השמורה חוזרת</td><td class="no">אין שינוי</td></tr>
+        <tr class="flash" style="--d:3.4s"><td><b>שמירת התמונה</b></td><td><code>PUT</code> ל-API, ועדכון השירות</td><td class="yes">נשמר</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="remember in" style="--d:4.0s"><b>למה?</b> כדי לראות את התמונה לפני שהיא נשמרת, ולתקן אם נבחר קובץ לא נכון.</div>
+</section>
+
+<!-- 13 התפריטים -->
+<section class="slide">
+  <h2>העיגול והתפריטים</h2>
+  <p class="sub">בלי JavaScript: משתנה בוליאני ותנאי</p>
+  <div class="row">
+    <pre class="in" style="--d:.2s;flex:1;font-size:15.5px"><span class="k">private bool</span> menuOpen;
+
+<span class="k">private void</span> <span class="t">ToggleMenu</span>()
+{
+<span class="hl flash" style="--d:1.0s">    menuOpen = !menuOpen;</span>
+}</pre>
+    <pre class="in" style="--d:.6s;flex:1.2;font-size:15.5px">@<span class="k">if</span> (Session.ProfileImageUrl != <span class="k">string</span>.Empty)
+{
+    &lt;img src=<span class="s">"@Session.ProfileImageUrl"</span> /&gt;
+}
+<span class="k">else</span>
+{
+<span class="hl flash" style="--d:1.8s">    &lt;span&gt;@GetFirstLetter()&lt;/span&gt;</span>
+}</pre>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <div class="col card in" style="--d:2.4s"><b>תפריט המשתמש:</b> "עריכת פרופיל" ו"יציאה". מוצג רק כשהמשתנה <code>menuOpen</code> אמת.</div>
+    <div class="col card in" style="--d:2.8s"><b>תפריט האתר:</b> <code>NavLink</code> מסמן לבד את הדף הנוכחי במחלקה <code>active</code>.</div>
+  </div>
+  <div class="remember in" style="--d:3.4s"><b>שימו לב:</b> ה-API עוד לא בודק מי שולח את הבקשה. מי שמכיר את הכתובת יכול לשנות תמונה של משתמש אחר. צריך לדעת להסביר את המגבלה הזו.</div>
+</section>
+
+<!-- 14 שאלות -->
+<section class="slide">
+  <h2>שאלות שבוחן עשוי לשאול</h2>
+  <p class="sub">נסו לענות לפני שמסתכלים</p>
+  <table class="t" style="font-size:19px">
+    <tr class="in" style="--d:.2s"><td><b>מה זה BLOB?</b></td><td>עמודה ששומרת בתים כמו שהם, בלי לפרש אותם</td></tr>
+    <tr class="in" style="--d:.5s"><td><b>למה MEDIUMBLOB?</b></td><td>BLOB מוגבל ל-64KB. MEDIUMBLOB עד 16MB</td></tr>
+    <tr class="in" style="--d:.8s"><td><b>איזה סוג ב-C#?</b></td><td><code>byte[]</code></td></tr>
+    <tr class="in" style="--d:1.1s"><td><b>למה גם ALTER TABLE?</b></td><td><code>CREATE TABLE IF NOT EXISTS</code> לא משנה טבלה קיימת</td></tr>
+    <tr class="in" style="--d:1.4s"><td><b>מה זה Base64?</b></td><td>כתיבת בתים כתווים רגילים, כדי שיעברו ב-JSON</td></tr>
+    <tr class="in" style="--d:1.7s"><td><b>איך מציגים byte[] בדף?</b></td><td>כתובת <code>data:image/jpeg;base64,...</code> ב-<code>src</code></td></tr>
+    <tr class="in" style="--d:2.0s"><td><b>למה מקטינים לפני השליחה?</b></td><td>פחות מקום בטבלה ובקשות מהירות יותר</td></tr>
+    <tr class="in" style="--d:2.3s"><td><b>null או DBNull.Value?</b></td><td>אין שורה, או יש שורה והעמודה ריקה</td></tr>
+  </table>
+</section>
+
+<!-- 15 משימה -->
+<section class="slide">
+  <h2>המשימה שלכם</h2>
+  <p class="sub">תמונה בפרויקט שלכם: פרופיל, מוצר, פריט, לפי הנושא</p>
+  <ol class="pts" style="font-size:23px;line-height:1.75;margin-top:16px">
+    <li class="in" style="--d:.2s">הוסיפו עמודת <code>MEDIUMBLOB</code> לטבלה המתאימה, גם ב-<code>CREATE TABLE</code> וגם עם <code>ALTER TABLE</code> לבסיס נתונים קיים.</li>
+    <li class="in" style="--d:.5s">ב-DAL: פעולה ששומרת <code>byte[]</code> ופעולה ששולפת אותו.</li>
+    <li class="in" style="--d:.8s">ב-API: <code>GET</code> ו-<code>PUT</code> לתמונה, עם הגבלת גודל.</li>
+    <li class="in" style="--d:1.1s">בתצוגה: <code>InputFile</code>, הקטנה, תצוגה לפני שמירה, וכפתור שמירה.</li>
+    <li class="in" style="--d:1.4s">הצגת התמונה עם data URL, ומה מוצג כשאין תמונה.</li>
+    <li class="in" style="--d:1.7s">commit, tag, Release, ושורה בטבלה שב-README.</li>
+  </ol>
+  <div class="remember in" style="--d:2.3s"><b>המדריך המלא:</b> Release "גרסה 13" במאגר EmetGuard, או הקישור בשורה 13 ב-README.</div>
+</section>
+
+</div>
+
+<div id="nav">
+  <button id="prev">הקודם ▶</button>
+  <button id="replay">↻ הפעל שוב</button>
+  <button id="next">◀ הבא</button>
+</div>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+  var slides = document.querySelectorAll('.slide');
+  var stage = document.getElementById('stage');
+  var bar = document.getElementById('bar');
+  var current = 0;
+
+  slides.forEach(function(s, i){
+    var n = document.createElement('div');
+    n.className = 'num';
+    n.textContent = (i + 1) + ' / ' + slides.length;
+    s.appendChild(n);
+  });
+
+  function fit(){
+    var scale = Math.min(window.innerWidth / 1320, (window.innerHeight - 50) / 760);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
+    stage.style.marginTop = '-15px';
+  }
+
+  function show(i){
+    if (i < 0 || i >= slides.length) { return; }
+    slides[current].classList.remove('active');
+    current = i;
+    var s = slides[current];
+    void s.offsetWidth;
+    s.classList.add('active');
+    bar.style.width = ((current + 1) / slides.length * 100) + '%';
+    try { history.replaceState(null, '', '#' + (current + 1)); } catch (e) {}
+  }
+
+  function replay(){
+    var s = slides[current];
+    s.classList.remove('active');
+    void s.offsetWidth;
+    s.classList.add('active');
+  }
+
+  document.getElementById('next').onclick = function(){ show(current + 1); };
+  document.getElementById('prev').onclick = function(){ show(current - 1); };
+  document.getElementById('replay').onclick = replay;
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(current + 1); }
+    if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); show(current - 1); }
+    if (e.key === 'r' || e.key === 'R' || e.key === 'ר') { replay(); }
+    if (e.key === 'Home') { show(0); }
+    if (e.key === 'End') { show(slides.length - 1); }
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  var start = parseInt((location.hash || '#1').slice(1), 10) - 1;
+  if (isNaN(start)) { start = 0; }
+  slides[0].classList.add('active');
+  show(start);
+})();
+</script>
+</body>
+</html>
