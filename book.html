@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תיק הפרויקט</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f6; --paper:#ffffff; --ink:#1d2433; --muted:#5b6578; --line:#d6dbe5;
+  --model:#7c4dff; --dal:#00897b; --api:#e65100; --view:#1e6fd9; --db:#5d4037;
+  --ok:#2e7d32; --bad:#c62828; --soft:#f4f6fa; --code:#1e2230;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:Heebo,Arial,sans-serif;color:var(--ink);overflow:hidden}
+#stage{position:absolute;width:1280px;height:720px;left:50%;top:50%;transform-origin:center center}
+.slide{position:absolute;inset:0;background:var(--paper);border-radius:14px;box-shadow:0 10px 40px rgba(20,30,60,.15);padding:46px 60px 40px;display:none;overflow:hidden}
+.slide.active{display:block}
+.slide h2{margin:0 0 6px;font-size:38px;font-weight:800}
+.slide .sub{color:var(--muted);font-size:20px;margin:0 0 22px}
+.cover .num{color:#8f9bb8}
+.num{position:absolute;left:28px;bottom:18px;color:var(--muted);font-size:15px}
+.b-model{background:var(--model)} .b-dal{background:var(--dal)} .b-api{background:var(--api)} .b-view{background:var(--view)} .b-db{background:var(--db)}
+code{font-family:Consolas,"Courier New",monospace;background:var(--soft);padding:1px 6px;border-radius:5px;direction:ltr;unicode-bidi:isolate;font-size:.92em}
+pre{direction:ltr;text-align:left;background:var(--code);color:#e8ecf5;border-radius:10px;padding:16px 20px;font-size:17px;line-height:1.55;margin:0;white-space:pre;font-family:Consolas,"Courier New",monospace}
+pre .k{color:#7fb0ff} pre .s{color:#ffcf7a} pre .c{color:#7d8799} pre .t{color:#6fe0c8}
+pre .hl{display:inline-block;width:100%;border-radius:4px}
+.slide.active pre .hl.flash{animation-name:hlflash}
+@keyframes hlflash{0%{background:transparent}30%{background:rgba(127,176,255,.40)}100%{background:rgba(127,176,255,.14)}}
+.row{display:flex;gap:26px;align-items:flex-start}
+.col{flex:1}
+ul.pts{margin:0;padding:0 22px 0 0;font-size:22px;line-height:1.6}
+ul.pts li{margin-bottom:6px}
+.remember{position:absolute;right:60px;left:60px;bottom:46px;background:#fff8e1;border:2px solid #ffca28;border-radius:10px;padding:10px 18px;font-size:19px}
+.remember b{color:#b26a00}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:19px;line-height:1.5}
+table.t{border-collapse:collapse;width:100%;font-size:20px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:right}
+table.t th{background:var(--soft)}
+.yes{color:var(--ok);font-weight:700} .no{color:var(--bad);font-weight:700}
+
+/* אנימציות: מתחילות בכל פעם שהשקף נפתח */
+.slide.active .in{animation:fadeUp .6s both;animation-delay:var(--d,0s)}
+.slide.active .pop{animation:pop .5s both;animation-delay:var(--d,0s)}
+.slide.active .drop{animation:drop .7s cubic-bezier(.2,1.4,.4,1) both;animation-delay:var(--d,0s)}
+.slide.active .grow{animation:grow .7s both;animation-delay:var(--d,0s);transform-origin:right center}
+.slide.active .flash{animation:flash 1s both;animation-delay:var(--d,0s)}
+.slide.active .shake{animation:shake .5s both;animation-delay:var(--d,0s)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes drop{from{opacity:0;transform:translateY(-120px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes flash{0%{background:transparent}30%{background:rgba(255,214,0,.45)}100%{background:rgba(255,214,0,.18)}}
+@keyframes shake{0%{opacity:0}20%{opacity:1;transform:translateX(0)}40%{transform:translateX(-10px)}60%{transform:translateX(10px)}80%{transform:translateX(-6px)}100%{opacity:1;transform:none}}
+
+/* זרימה */
+.flow{display:flex;align-items:center}
+.node{min-width:150px;padding:14px 12px;border-radius:12px;color:#fff;text-align:center;font-weight:700;font-size:19px;box-shadow:0 4px 12px rgba(0,0,0,.12);position:relative;z-index:2}
+.node small{display:block;font-weight:400;font-size:14px;opacity:.92}
+.link{flex:1;height:6px;background:var(--line);position:relative;margin:0 4px;border-radius:3px}
+.dot{position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;opacity:0}
+.slide.active .dot.go{animation:goL var(--t,1s) linear both;animation-delay:var(--d,0s)}
+.slide.active .dot.stop{animation:goStop var(--t,1s) ease-out both;animation-delay:var(--d,0s)}
+@keyframes goL{0%{right:-10px;opacity:1}95%{opacity:1}100%{right:calc(100% - 10px);opacity:0}}
+@keyframes goStop{0%{right:-10px;opacity:1}100%{right:40%;opacity:1}}
+
+/* טופס מדומה */
+.form{width:420px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 22px;box-shadow:0 6px 20px rgba(20,30,60,.08)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:16px;color:var(--muted);margin-bottom:4px}
+.field .box{border:2px solid var(--line);border-radius:8px;padding:7px 12px;font-size:19px;direction:ltr;text-align:right;font-family:Consolas,monospace;display:flex;justify-content:space-between;align-items:center}
+.field .mark{font-family:Heebo,Arial;font-weight:800;font-size:20px}
+.err{background:#fdecea;border:1px solid #f5c2bd;color:var(--bad);border-radius:8px;padding:8px 12px;font-size:17px}
+.okmsg{background:#e8f5e9;border:1px solid #b7dfb9;color:var(--ok);border-radius:8px;padding:8px 12px;font-size:17px}
+
+.big{font-size:26px;line-height:1.5}
+.pill{display:inline-block;padding:4px 14px;border-radius:20px;font-weight:700;font-size:17px;color:#fff}
+
+/* ניווט */
+#nav{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10}
+#nav button{font-family:inherit;font-size:15px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
+#bar{position:fixed;top:0;right:0;height:4px;background:var(--model);transition:width .3s;z-index:10}
+@media print{#nav,#bar{display:none}}
+
+/* תצוגה בלי סקריפטים (למשל בתצוגה מקדימה של קבצים): כל השקפים אחד מתחת לשני, בלי אנימציות */
+html:not(.js),html:not(.js) body{overflow:auto;height:auto}
+html:not(.js) #stage{position:static;transform:none;margin:20px auto;height:auto}
+html:not(.js) .slide{display:block;position:relative;height:720px;margin-bottom:24px}
+html:not(.js) #nav,html:not(.js) #bar{display:none}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+
+<style>
+/* תוספות למצגת תיק הפרויקט */
+.page{background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(20,30,60,.12);position:relative;font-size:15px}
+.page .hd,.page .ft{position:absolute;right:16px;left:16px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between}
+.page .hd{top:10px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.page .ft{bottom:10px;border-top:1px solid var(--line);padding-top:4px;justify-content:center}
+.ln{height:7px;border-radius:4px;background:#e3e7ef;margin:7px 0}
+.chip{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:7px 16px;font-size:19px;margin:0 0 10px 8px}
+.chip.on{background:#fff3c4;border-color:#ffca28;font-weight:700}
+.bars{font-size:19px}
+.bars .r{display:flex;align-items:center;gap:12px;margin-bottom:7px}
+.bars .lb{width:270px;flex-shrink:0}
+.bars .br{height:22px;border-radius:5px}
+.bars .v{font-weight:800;width:52px}
+.chap{display:flex;align-items:center;gap:14px;color:#fff;border-radius:10px;padding:9px 18px;font-size:21px;font-weight:700;margin-bottom:7px;box-shadow:0 3px 10px rgba(0,0,0,.10)}
+.chap small{font-weight:400;font-size:16px;opacity:.9}
+.chap .n{background:rgba(255,255,255,.25);border-radius:50%;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tbl{border:2px solid var(--db);border-radius:10px;background:#fff;width:200px;font-size:17px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.tbl .th{background:var(--db);color:#fff;font-weight:800;padding:6px 12px;direction:ltr;text-align:left}
+.tbl .f{padding:4px 12px;border-bottom:1px solid var(--line);direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:15px}
+.tbl.lk{border-color:var(--api)} .tbl.lk .th{background:var(--api)}
+.scr{width:150px;height:96px;border:2px solid var(--view);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:var(--view);text-align:center}
+.arrow{font-size:34px;color:var(--muted)}
+.tick{color:var(--ok);font-weight:800;margin-left:6px}
+.quote{background:var(--soft);border-right:6px solid var(--view);border-radius:10px;padding:16px 22px;font-size:21px;line-height:1.65}
+</style>
+
+<!-- פתיחה -->
+<section class="slide cover" style="background:linear-gradient(135deg,#141a2b 0%,#1e2a4a 60%,#2b2350 100%);color:#fff;padding:0">
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+    <div class="in" style="--d:.2s;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 16px;font-size:18px;color:#c9d3ea">כיתה יב · תשפ"ז</div>
+    <h1 class="in" style="--d:.5s;font-size:84px;line-height:1.15;margin:26px 0 0;font-weight:800">תיק פרויקט</h1>
+    <div class="grow" style="--d:1.1s;width:180px;height:6px;border-radius:3px;margin:26px 0;background:linear-gradient(90deg,var(--model),var(--dal),var(--api),var(--view))"></div>
+    <div style="display:flex;gap:16px;font-size:48px;font-weight:700">
+      <span class="pop" style="--d:1.5s;color:#ffcf7a">מה</span>
+      <span class="pop" style="--d:2.0s;color:#7fb0ff">ולמה</span>
+    </div>
+  </div>
+</section>
+
+<!-- 0 למה התיק חשוב -->
+<section class="slide" style="background:linear-gradient(180deg,#fff 0%,#f7f9fd 100%)">
+  <h2>הציון מתחיל לפני הבחינה</h2>
+  <p class="sub">ניסיון העבר מלמד: הבוחן קורא את התיק לפני שהוא פוגש אתכם</p>
+  <div class="flow" style="margin:34px 10px 0">
+    <div class="node b-view pop" style="--d:.3s;min-width:190px;padding:18px 12px">תיק מעולה<small>מסודר, ברור ומלא</small></div>
+    <div class="link"><div class="dot go" style="--d:1.0s;--t:.9s;background:var(--view)"></div></div>
+    <div class="node b-dal pop" style="--d:1.6s;min-width:190px;padding:18px 12px">הבוחן קורא<small>עוד לפני המפגש</small></div>
+    <div class="link"><div class="dot go" style="--d:2.3s;--t:.9s;background:var(--dal)"></div></div>
+    <div class="node pop" style="--d:2.9s;min-width:190px;padding:18px 12px;background:#b26a00">דעה וציון ראשוני<small>כבר נקבעים</small></div>
+    <div class="link" style="background:repeating-linear-gradient(90deg,var(--line) 0 10px,transparent 10px 18px)"></div>
+    <div class="node b-model pop" style="--d:3.6s;min-width:160px;padding:18px 12px">המפגש<small>הבחינה עצמה</small></div>
+  </div>
+  <div class="grow" style="--d:3.2s;margin:14px 10px 0 auto;width:72%;height:34px;border-radius:8px;background:#fff3c4;border:2px solid #ffca28;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#b26a00">כאן אנחנו משפיעים על הציון</div>
+  <div class="quote in" style="--d:4.2s;margin-top:34px;font-size:26px;text-align:center;border-right:none;border-top:6px solid var(--view)">תיק פרויקט מעולה לפרויקט מעולה עוזר לבוחן לגבש דעה וציון ראשוני<br><b>עוד לפני המפגש איתכם.</b></div>
+  <div class="remember in" style="--d:5.0s"><b>זו הדרך שלנו</b> להשפיע על הציון עוד לפני שנכנסים לחדר.</div>
+</section>
+
+<!-- 0ב בינה מלאכותית -->
+<section class="slide">
+  <h2>תיק שנכתב בבינה מלאכותית? הבוחן רואה</h2>
+  <p class="sub">שימוש מופרז בבינה מלאכותית לכתיבת התיק שקוף לבוחן, ובדרך כלל פוגע ברושם ובציון</p>
+  <div class="row" style="align-items:flex-start;margin-top:6px">
+    <div class="page in" style="--d:.2s;width:440px;padding:22px 24px;font-size:17px;line-height:1.75">
+      <div style="font-weight:800;font-size:19px;margin-bottom:6px">1.2 מטרות המערכת</div>
+      <span class="flash" style="--d:1.2s">המערכת מהווה פתרון חדשני, מקיף ורב-תכליתי</span> המאפשר למשתמשים
+      <span class="flash" style="--d:1.8s">חוויית שימוש חלקה ואינטואיטיבית</span>, תוך
+      <span class="flash" style="--d:2.4s">שימוש בטכנולוגיות מתקדמות ביותר</span> ובמנגנון
+      <span class="flash" style="--d:3.0s">התראות חכם בזמן אמת</span>.
+      <div class="pop" style="--d:3.6s;margin-top:10px;color:var(--bad);font-weight:700;font-size:16px">אין בפרויקט מנגנון התראות.</div>
+    </div>
+    <div class="col">
+      <div class="card in" style="--d:1.2s;margin-bottom:10px"><b>מילים גדולות וכלליות</b> שמתאימות לכל פרויקט, ולא אומרות מה שלכם עושה.</div>
+      <div class="card in" style="--d:1.8s;margin-bottom:10px"><b>אותו סגנון בכל עמוד,</b> שלא נשמע כמו תלמיד שכתב על העבודה שלו.</div>
+      <div class="card in" style="--d:2.4s;margin-bottom:10px"><b>תיאור של דברים שאין בקוד.</b> הבוחן פותח את הפרויקט ובודק.</div>
+      <div class="card shake" style="--d:3.6s;background:#fdecea;border-color:#f5c2bd"><b class="no">ובבחינה:</b> הבוחן שואל על מה שכתוב בתיק, ומי שלא כתב לא יודע להסביר.</div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:4.4s"><b>כותבים במילים שלכם, על הפרויקט שלכם.</b> פשוט ומדויק עדיף על מרשים וכללי.</div>
+</section>
+
+<!-- 1 שער -->
+<section class="slide cover" style="background:linear-gradient(135deg,#141a2b 0%,#1e2a4a 60%,#2b2350 100%);color:#fff;padding:0">
+  <div style="position:absolute;right:80px;top:140px;width:620px">
+    <div class="in" style="--d:.2s;display:inline-block;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 16px;font-size:18px;color:#c9d3ea">פרק חדש</div>
+    <h1 class="in" style="--d:.4s;font-size:68px;line-height:1.15;margin:22px 0 0;font-weight:800">תיק הפרויקט</h1>
+    <div class="grow" style="--d:.9s;width:140px;height:6px;border-radius:3px;margin:26px 0;background:linear-gradient(90deg,var(--model),var(--dal),var(--api),var(--view))"></div>
+    <p class="in" style="--d:1.1s;font-size:30px;margin:0;font-weight:500">מה כותבים, איך בודקים אותו,<br>ואיך מתחילים כבר היום</p>
+    <p class="in" style="--d:1.5s;font-size:18px;margin:34px 0 0;color:#8f9bb8">כיתה יב · תשפ"ז · לפי הנחיות משרד החינוך</p>
+  </div>
+  <div style="position:absolute;left:110px;top:120px;width:330px">
+    <div class="chap drop b-model" style="--d:1.2s"><span class="n">1</span>מבוא</div>
+    <div class="chap drop b-dal" style="--d:1.4s"><span class="n">2</span>ניתוח המערכת</div>
+    <div class="chap drop b-db" style="--d:1.6s"><span class="n">3</span>בסיס הנתונים</div>
+    <div class="chap drop b-api" style="--d:1.8s"><span class="n">4</span>צד שרת</div>
+    <div class="chap drop b-view" style="--d:2.0s"><span class="n">5</span>צד לקוח</div>
+    <div class="chap drop" style="--d:2.2s;background:#00838f"><span class="n">6</span>מדריך למשתמש</div>
+    <div class="chap drop" style="--d:2.4s;background:#b26a00"><span class="n">7</span>רפלקציה</div>
+    <div class="chap drop" style="--d:2.6s;background:#455a64"><span class="n">8</span>ביבליוגרפיה</div>
+    <div class="chap drop" style="--d:2.8s;background:#37474f"><span class="n">9</span>נספחים</div>
+  </div>
+</section>
+
+<!-- 2 מה זה התיק -->
+<section class="slide">
+  <h2>מה זה תיק הפרויקט?</h2>
+  <p class="sub">הספר שמספר את הפרויקט שלכם: מה הוא עושה, איך הוא בנוי, ומה למדתם בדרך</p>
+  <div class="row">
+    <div class="col">
+      <div class="card in" style="--d:.2s;margin-bottom:12px"><b>מי קורא אותו?</b> הבוחן החיצוני. הוא מכיר את הפרויקט קודם כל דרך התיק.</div>
+      <div class="card in" style="--d:.6s;margin-bottom:12px"><b>מתי משתמשים בו?</b> בבחינה מציגים שלושה דברים: הקוד, הפרויקט עובד, ותיק הפרויקט במחשב.</div>
+      <div class="card in" style="--d:1.0s"><b>איפה כותבים?</b> ב-Google Docs, בעברית, בלשון הווה או עבר.</div>
+    </div>
+    <div style="width:430px">
+      <div style="position:relative;height:260px;margin-top:10px">
+        <div class="grow" style="--d:1.4s;position:absolute;top:58px;right:20px;left:20px;height:6px;border-radius:3px;background:var(--line)"></div>
+        <div class="pop" style="--d:1.6s;position:absolute;right:0;top:20px;text-align:center;width:108px"><div class="pill b-view">היום</div><div style="margin-top:34px;font-size:17px">14.12.2026<br><b>מתחילים</b></div></div>
+        <div class="pop" style="--d:2.0s;position:absolute;right:107px;top:20px;text-align:center;width:108px"><div class="pill b-api">הגשה</div><div style="margin-top:34px;font-size:17px">1.3.2027<br><b>התיק מוכן</b></div></div>
+        <div class="pop" style="--d:2.4s;position:absolute;right:214px;top:20px;text-align:center;width:108px"><div class="pill b-dal">פנימית</div><div style="margin-top:34px;font-size:17px">שבוע ראשון<br>של אפריל<br><b>בחינה</b></div></div>
+        <div class="pop" style="--d:2.8s;position:absolute;left:0;top:20px;text-align:center;width:108px"><div class="pill b-model">חיצונית</div><div style="margin-top:34px;font-size:17px">סוף מאי,<br>תחילת יוני<br><b>בחינה</b></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:2.9s"><b>הכלל:</b> כותבים את התיק לאורך הדרך, פרק אחרי פרק, ולא בשבוע האחרון.</div>
+</section>
+
+<!-- 3 איך בודקים -->
+<section class="slide">
+  <h2>איך בודקים את התיק?</h2>
+  <p class="sub">התיק הוא 20% מציון הפרויקט. בתוכו: 15% על המראה, 85% על התוכן</p>
+  <div class="bars">
+    <div class="r in" style="--d:.2s"><span class="lb"><b>מראה התיק</b></span><div class="br grow" style="--d:.4s;width:150px;background:#90a4ae"></div><span class="v">15%</span></div>
+    <div class="r in" style="--d:.5s"><span class="lb">מבוא</span><div class="br grow b-model" style="--d:.7s;width:50px"></div><span class="v">5%</span></div>
+    <div class="r in" style="--d:.7s"><span class="lb">דרישות מערכת והרשאות</span><div class="br grow b-dal" style="--d:.9s;width:50px"></div><span class="v">5%</span></div>
+    <div class="r in" style="--d:.9s"><span class="lb">מדריך למשתמש</span><div class="br grow" style="--d:1.1s;width:100px;background:#00838f"></div><span class="v">10%</span></div>
+    <div class="r in" style="--d:1.1s"><span class="lb">מבנה וארכיטקטורה</span><div class="br grow b-api" style="--d:1.3s;width:150px"></div><span class="v">15%</span></div>
+    <div class="r in" style="--d:1.3s"><span class="lb">בסיס הנתונים</span><div class="br grow b-db" style="--d:1.5s;width:100px"></div><span class="v">10%</span></div>
+    <div class="r in" style="--d:1.5s"><span class="lb">תרשימי UML ו-ERD</span><div class="br grow b-db" style="--d:1.7s;width:100px;opacity:.75"></div><span class="v">10%</span></div>
+    <div class="r in" style="--d:1.7s"><span class="lb">מימוש: מחלקות ופעולות</span><div class="br grow b-view" style="--d:1.9s;width:150px"></div><span class="v">15%</span></div>
+    <div class="r in" style="--d:1.9s"><span class="lb">רפלקציה</span><div class="br grow" style="--d:2.1s;width:50px;background:#b26a00"></div><span class="v">5%</span></div>
+    <div class="r in" style="--d:2.1s"><span class="lb">נספחים: כל הקוד</span><div class="br grow" style="--d:2.3s;width:100px;background:#37474f"></div><span class="v">10%</span></div>
+  </div>
+  <div class="remember in" style="--d:2.8s"><b>שימו לב:</b> 15% ניתנים רק על מראה מסודר. אלה הנקודות הכי קלות בתיק, אל תוותרו עליהן.</div>
+</section>
+
+<!-- 4 מראה התיק -->
+<section class="slide">
+  <h2>מראה התיק: 15% שקל לקבל</h2>
+  <p class="sub">דף אחיד, כותרות קבועות, ותוכן עניינים שנוצר לבד</p>
+  <div class="row">
+    <div class="page in" style="--d:.2s;width:380px;height:440px;padding:46px 26px">
+      <div class="hd flash" style="--d:1.0s"><span>שם התלמיד</span><span>שם הפרויקט</span></div>
+      <div class="pop" style="--d:1.6s;font-weight:800;font-size:22px;margin-bottom:6px">1. מבוא <span style="font-size:13px;color:var(--view)">כותרת 1</span></div>
+      <div class="pop" style="--d:1.9s;font-weight:700;font-size:18px;margin:8px 0 4px">1.1 רקע לפרויקט <span style="font-size:12px;color:var(--view)">כותרת 2</span></div>
+      <div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:92%"></div>
+      <div class="pop" style="--d:2.2s;font-weight:700;font-size:18px;margin:12px 0 4px">1.2 מטרות המערכת <span style="font-size:12px;color:var(--view)">כותרת 2</span></div>
+      <div class="ln"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:60%"></div>
+      <div class="ft flash" style="--d:1.3s">עמוד 4</div>
+    </div>
+    <div class="col">
+      <table class="t">
+        <tr class="in" style="--d:.4s"><th>מה בודקים</th><th style="width:90px">משקל</th></tr>
+        <tr class="in" style="--d:.6s"><td>שער לפי התבנית</td><td>2%</td></tr>
+        <tr class="in" style="--d:.8s"><td>תוכן עניינים מקושר לפרקים</td><td>2%</td></tr>
+        <tr class="in" style="--d:1.0s"><td>גופן אחיד: David או Arial, עד 12</td><td>2%</td></tr>
+        <tr class="in" style="--d:1.2s"><td>כותרות</td><td>3%</td></tr>
+        <tr class="in" style="--d:1.4s"><td>מספרי עמודים</td><td>3%</td></tr>
+        <tr class="in" style="--d:1.6s"><td>עימוד אחיד, שוליים</td><td>3%</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="remember in" style="--d:2.6s"><b>הסוד:</b> משתמשים בסגנונות "כותרת 1", "כותרת 2", "כותרת 3". רק כך תוכן העניינים נבנה ומתעדכן לבד.</div>
+</section>
+
+<!-- 5 שער -->
+<section class="slide">
+  <h2>דף השער</h2>
+  <p class="sub">שמונה פרטים חובה. עיצוב, תמונות וצבעים יתקבלו בברכה</p>
+  <div class="row" style="align-items:center">
+    <div class="page in" style="--d:.2s;width:360px;height:470px;padding:30px;text-align:center;background:linear-gradient(180deg,#fff 0%,#f4f6fa 100%)">
+      <div class="pop" style="--d:.6s;width:70px;height:70px;border-radius:50%;background:var(--view);margin:0 auto 8px;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">לוגו</div>
+      <div class="in" style="--d:.9s;font-size:17px">שם בית הספר</div>
+      <div class="in" style="--d:1.2s;font-size:30px;font-weight:800;margin:26px 0 4px">שם העבודה</div>
+      <div class="in" style="--d:1.5s;font-size:16px;color:var(--muted)">שם החלופה</div>
+      <div class="in" style="--d:1.8s;margin-top:40px;font-size:17px;line-height:1.8">מגיש/ה: שם התלמיד<br>ת"ז: 000000000<br>מנחה: שם המורה<br>תאריך הגשה</div>
+    </div>
+    <div class="col">
+      <ol class="pts" style="font-size:23px;line-height:1.75">
+        <li class="in" style="--d:.6s">לוגו בית הספר</li>
+        <li class="in" style="--d:.9s">שם בית הספר</li>
+        <li class="in" style="--d:1.2s">שם העבודה</li>
+        <li class="in" style="--d:1.5s">שם החלופה</li>
+        <li class="in" style="--d:1.8s">שם התלמיד</li>
+        <li class="in" style="--d:1.9s">ת"ז התלמיד</li>
+        <li class="in" style="--d:2.0s">שם המנחה</li>
+        <li class="in" style="--d:2.1s">תאריך ההגשה</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 6 מפת הפרקים -->
+<section class="slide">
+  <h2>תשעה פרקים, בסדר קבוע</h2>
+  <p class="sub">כל פרק הוא "כותרת 1". בתוכו הסעיפים הם "כותרת 2"</p>
+  <div class="row">
+    <div style="width:520px">
+      <div class="chap in b-model" style="--d:.2s"><span class="n">1</span>מבוא <small>מה, למי ולמה</small></div>
+      <div class="chap in b-dal" style="--d:.4s"><span class="n">2</span>ניתוח המערכת <small>ייזום, תרשימים</small></div>
+      <div class="chap in b-db" style="--d:.6s"><span class="n">3</span>בסיס הנתונים <small>טבלאות וקשרים</small></div>
+      <div class="chap in b-api" style="--d:.8s"><span class="n">4</span>מימוש: צד שרת <small>Model, DAL, API</small></div>
+      <div class="chap in b-view" style="--d:1.0s"><span class="n">5</span>מימוש: צד לקוח <small>הדפים</small></div>
+      <div class="chap in" style="--d:1.2s;background:#00838f"><span class="n">6</span>מדריך למשתמש <small>צילומי מסך</small></div>
+      <div class="chap in" style="--d:1.4s;background:#b26a00"><span class="n">7</span>רפלקציה <small>מה למדתי</small></div>
+      <div class="chap in" style="--d:1.6s;background:#455a64"><span class="n">8</span>ביבליוגרפיה <small>מקורות</small></div>
+      <div class="chap in" style="--d:1.8s;background:#37474f"><span class="n">9</span>נספחים <small>כל הקוד</small></div>
+    </div>
+    <div class="col" style="padding-top:20px">
+      <div class="card pop" style="--d:2.3s;margin-bottom:14px"><b>פרקים 3 עד 5</b> מקבלים יחד כמעט חצי מהציון. שם מסבירים את הקוד.</div>
+      <div class="card pop" style="--d:2.7s"><b>פרקים 1 ו-2</b> כבר התחלתם: מסמך הייזום שהגשתם בספטמבר הוא חומר הגלם שלהם.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 מבוא -->
+<section class="slide">
+  <h2>פרק 1: מבוא</h2>
+  <p class="sub">הבוחן צריך להבין מהפרק הזה מה הפרויקט, בלי לפתוח את הקוד</p>
+  <div class="row">
+    <div class="col card in" style="--d:.2s">
+      <b style="color:var(--model)">הרקע</b>
+      <ul class="pts" style="font-size:19px;margin-top:6px"><li>שם ותיאור קצר</li><li>קהל היעד</li><li>למה בחרתי בנושא</li></ul>
+    </div>
+    <div class="col card in" style="--d:.6s">
+      <b style="color:var(--model)">המטרות</b>
+      <ul class="pts" style="font-size:19px;margin-top:6px"><li>מטרות על</li><li>מטרות נלוות</li><li>תיאור המערכת וגבולותיה</li></ul>
+    </div>
+    <div class="col card in" style="--d:1.0s">
+      <b style="color:var(--model)">הטכנולוגיה</b>
+      <ul class="pts" style="font-size:19px;margin-top:6px"><li>סביבת פיתוח ושפות</li><li>השכבות</li><li>הפלטפורמות, ולמה</li></ul>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <div class="col card in" style="--d:1.4s"><b>אתגרים מרכזיים:</b> איזו בעיה הפרויקט פותר, באילו קשיים נתקלתי, ואילו פתרונות בדקתי.</div>
+    <div class="col card in" style="--d:1.8s"><b>חידושים:</b> מה הוספתי או שיניתי בטכנולוגיה ובעיצוב.</div>
+  </div>
+  <div class="remember in" style="--d:2.4s"><b>לפי המחוון:</b> מטרה, יעדים ומהות המערכת, בלפחות עמוד אחד מתומצת.</div>
+</section>
+
+<!-- 8 ניתוח מערכת -->
+<section class="slide">
+  <h2>פרק 2: ניתוח המערכת</h2>
+  <p class="sub">מה קיים היום, מה המערכת שלכם תשנה, ותרשימים שמראים את זה</p>
+  <div style="margin-top:8px">
+    <span class="chip on pop" style="--d:.2s">מסמך ייזום</span>
+    <span class="chip pop" style="--d:.4s">מצב קיים</span>
+    <span class="chip pop" style="--d:.6s">מטרות המערכת העתידית</span>
+    <span class="chip pop" style="--d:.8s">מצב עתידי</span>
+    <span class="chip pop" style="--d:1.0s">ERD</span>
+    <span class="chip pop" style="--d:1.2s">עץ תהליכים</span>
+    <span class="chip pop" style="--d:1.4s">UseCase</span>
+    <span class="chip pop" style="--d:1.6s">DFD-0</span>
+  </div>
+  <div class="row" style="margin-top:18px;align-items:center">
+    <div class="card in" style="--d:2.0s;width:360px;text-align:center"><div style="font-size:18px;color:var(--muted)">היום</div><b style="font-size:22px">מצב קיים</b><div style="font-size:18px">איך עושים את זה בלי המערכת, ומה הבעיה</div></div>
+    <div class="arrow in" style="--d:2.3s">←</div>
+    <div class="card in" style="--d:2.6s;width:360px;text-align:center;background:#e8f5e9;border-color:#b7dfb9"><div style="font-size:18px;color:var(--muted)">אחרי</div><b style="font-size:22px">מצב עתידי</b><div style="font-size:18px">מה המערכת שלכם פותרת</div></div>
+  </div>
+  <div class="remember in" style="--d:3.1s"><b>לא מתחילים מאפס:</b> מסמך הייזום שהגשתם ב-30.9 נכנס לכאן, מעודכן למה שבאמת בניתם.</div>
+</section>
+
+<!-- 9 בסיס הנתונים -->
+<section class="slide">
+  <h2>פרק 3: בסיס הנתונים</h2>
+  <p class="sub">תרשים קשרי גומלין, ולכל טבלה: מה התפקיד שלה ומה התפקיד של כל שדה</p>
+  <div class="row" style="align-items:center;justify-content:center;gap:20px;margin-top:10px">
+    <div class="tbl drop" style="--d:.2s"><div class="th">Students</div><div class="f">StudentId (PK)</div><div class="f">Name</div><div class="f">Email</div></div>
+    <div style="width:70px" class="grow" ><div style="height:5px;background:var(--line);border-radius:3px"></div></div>
+    <div class="tbl lk drop" style="--d:1.0s"><div class="th">StudentCourses</div><div class="f">StudentId (FK)</div><div class="f">CourseId (FK)</div><div class="f">Grade</div></div>
+    <div style="width:70px"><div style="height:5px;background:var(--line);border-radius:3px"></div></div>
+    <div class="tbl drop" style="--d:.5s"><div class="th">Courses</div><div class="f">CourseId (PK)</div><div class="f">Title</div><div class="f">Hours</div></div>
+  </div>
+  <div class="row" style="margin-top:22px">
+    <div class="col card in" style="--d:1.6s"><b>טבלאות ראשיות:</b> לפחות 3 עד 4, עם הסבר על כל שדה ודוגמה לנתונים שבה.</div>
+    <div class="col card in" style="--d:2.0s;border-color:var(--api)"><b style="color:var(--api)">טבלת קישור:</b> חובה, לפחות אחת. היא מחברת "רבים לרבים", כמו התלמידים והקורסים.</div>
+  </div>
+  <div class="remember in" style="--d:2.6s"><b>המחוון:</b> 10% על בסיס הנתונים ועוד 10% על תרשימי UML ו-ERD. מסבירים גם את הקשרים בין הטבלאות.</div>
+</section>
+
+<!-- 10 צד שרת -->
+<section class="slide">
+  <h2>פרק 4: צד שרת</h2>
+  <p class="sub">שלוש שכבות. לכל אחת: תרשים, קוד נבחר, והסבר במילים</p>
+  <div class="flow" style="margin:16px 10px 22px">
+    <div class="node b-model pop" style="--d:.2s">Model<small>המחלקות</small></div>
+    <div class="link"><div class="dot go" style="--d:1.2s;--t:.8s;background:var(--model)"></div></div>
+    <div class="node b-dal pop" style="--d:.5s">DAL<small dir="ltr">ViewModel</small></div>
+    <div class="link"><div class="dot go" style="--d:2.0s;--t:.8s;background:var(--dal)"></div></div>
+    <div class="node b-api pop" style="--d:.8s">API<small>שירות הרשת</small></div>
+    <div class="link"><div class="dot go" style="--d:2.8s;--t:.8s;background:var(--api)"></div></div>
+    <div class="node b-db pop" style="--d:1.0s">MySQL<small>בסיס הנתונים</small></div>
+  </div>
+  <div class="row">
+    <div class="col card in" style="--d:1.4s"><b style="color:var(--model)">Model:</b> תרשים UML, קוד של מחלקות נבחרות. ירושה מזכה בבונוס.</div>
+    <div class="col card in" style="--d:1.8s"><b style="color:var(--dal)">DAL:</b> תרשים UML וקוד של פעולות מייצגות. בהנחיות היא נקראת viewmodel.</div>
+    <div class="col card in" style="--d:2.2s"><b style="color:var(--api)">API:</b> ה-interface והמימוש. חובה: שליפה, הוספה, עדכון ומחיקה.</div>
+  </div>
+  <div class="remember in" style="--d:2.8s"><b>לכל מחלקה:</b> מה התפקיד שלה, מה המשתנים שלה, ומה עושה כל פעולה. פעולות ראשיות מסבירים לעומק.</div>
+</section>
+
+<!-- 11 צד לקוח -->
+<section class="slide">
+  <h2>פרק 5: צד לקוח</h2>
+  <p class="sub">תרשים מעבר בין הדפים, תיאור של כל דף, והסבר על הקוד שלו</p>
+  <div class="row" style="align-items:center;justify-content:center;gap:14px;margin-top:20px">
+    <div class="scr pop" style="--d:.2s">דף הבית</div>
+    <div class="arrow in" style="--d:.5s">←</div>
+    <div class="scr pop" style="--d:.7s">כניסה</div>
+    <div class="arrow in" style="--d:1.0s">←</div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="scr pop" style="--d:1.3s;height:70px;border-color:var(--bad);color:var(--bad)">לוח מנהל</div>
+      <div class="scr pop" style="--d:1.6s;height:70px">לוח משתמש</div>
+    </div>
+    <div class="arrow in" style="--d:1.9s">←</div>
+    <div class="scr pop" style="--d:2.1s">עריכת פרופיל</div>
+  </div>
+  <div class="row" style="margin-top:26px">
+    <div class="col card in" style="--d:2.5s"><b>חובה:</b> לפחות 2 סוגי משתמשים, וכל אחד רואה רק את מה שמותר לו.</div>
+    <div class="col card in" style="--d:2.9s"><b>חובה:</b> בדיקת תקינות של הקלט, והודעות ברורות למשתמש.</div>
+  </div>
+</section>
+
+<!-- 12 מדריך למשתמש -->
+<section class="slide">
+  <h2>פרק 6: מדריך למשתמש</h2>
+  <p class="sub">כתוב בשביל המשתמש, לא בשביל מתכנת. בלי קוד</p>
+  <div class="row" style="align-items:center">
+    <div class="page in" style="--d:.2s;width:400px;height:400px;padding:22px">
+      <div style="font-weight:800;font-size:19px">6.3 דף עריכת פרופיל</div>
+      <div class="pop" style="--d:.7s;margin:10px 0;height:150px;border:2px dashed var(--view);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--view);font-weight:700">צילום מסך</div>
+      <div class="in" style="--d:1.2s;font-size:15px;line-height:1.7"><b>מטרת הדף:</b> החלפת תמונה וסיסמה<br><b>"בחירת תמונה":</b> פותח בחירת קובץ<br><b>"שמירת התמונה":</b> שומר את התמונה<br><b>מגבלה:</b> תמונה עד 1MB</div>
+    </div>
+    <div class="col">
+      <ul class="pts">
+        <li class="in" style="--d:1.6s">צילום מסך של <b>כל</b> מסך</li>
+        <li class="in" style="--d:1.9s">לכל מסך: שם, תפקיד, והסבר על כל כפתור ושדה</li>
+        <li class="in" style="--d:2.2s">הודעות למשתמש ומגבלות, כמו אורך או גודל קובץ</li>
+        <li class="in" style="--d:2.5s">מדריך נפרד למנהל ולמשתמש רגיל</li>
+        <li class="in" style="--d:2.8s">אפשר לצרף קישור לסרטון הדגמה</li>
+      </ul>
+    </div>
+  </div>
+  <div class="remember in" style="--d:3.3s"><b>10% מהציון,</b> ורובו צילומי מסך והסברים פשוטים. שווה לעשות את זה כמו שצריך.</div>
+</section>
+
+<!-- 13 הרחבות -->
+<section class="slide">
+  <h2>ההרחבות: חובה שלוש, אצלנו כולן</h2>
+  <p class="sub">לפי משרד החינוך חובה שלוש. <b style="color:var(--ink)">אנחנו מטמיעים בפרויקט את כולן,</b> ובתיק מסבירים כל אחת עם קוד</p>
+  <table class="t" style="font-size:19px">
+    <tr class="in" style="--d:.2s"><th>הרחבה</th><th style="width:150px">סעיף במחוון</th><th>איפה ראינו אותה ב-EmetGuard</th></tr>
+    <tr class="in" style="--d:.5s"><td>העברת קבצים בין שרת ללקוח</td><td>8</td><td>גרסה 13, תמונת פרופיל</td></tr>
+    <tr class="in" style="--d:.8s"><td>הגנה על נתונים רגישים</td><td>8</td><td>גרסה 7, גיבוב סיסמאות</td></tr>
+    <tr class="in" style="--d:1.1s"><td>עבודה אסינכרונית מול בסיס הנתונים</td><td>8</td><td>כל פעולות ה-DAL</td></tr>
+    <tr class="in" style="--d:1.4s"><td>מחלקות validation</td><td>9</td><td>גרסה 11, מחלקת ולידציה</td></tr>
+    <tr class="in" style="--d:1.7s"><td>הגנה מ-SQL Injection בפרמטרים</td><td>9</td><td>כל השאילתות ב-DAL</td></tr>
+  </table>
+  <div class="remember in" style="--d:2.3s"><b>חובה:</b> שלושה נושאים מסעיף 8, או שניים מסעיף 8 ועוד שניים מסעיף 9. <b>אצלנו:</b> כל החמש שבטבלה.</div>
+</section>
+
+<!-- 14 רפלקציה -->
+<section class="slide">
+  <h2>פרק 7: רפלקציה</h2>
+  <p class="sub">ההנחיות קוראות לה "חשובה ביותר". לפחות חצי עמוד, עדיף עמוד</p>
+  <div class="row">
+    <div class="col">
+      <ul class="pts" style="font-size:21px">
+        <li class="in" style="--d:.2s">איך התנהלה העבודה: הצלחות, קשיים ופתרונות</li>
+        <li class="in" style="--d:.5s">מה למדתי לבד</li>
+        <li class="in" style="--d:.8s">אילו כלים אקח איתי הלאה</li>
+        <li class="in" style="--d:1.1s">ממי קיבלתי עזרה ומה למדתי מחברים</li>
+        <li class="in" style="--d:1.4s">מה הייתי עושה אחרת</li>
+        <li class="in" style="--d:1.7s">איך הייתי משפר עם יותר זמן ומשאבים</li>
+      </ul>
+    </div>
+    <div style="width:380px">
+      <div class="card shake" style="--d:2.2s;background:#fdecea;border-color:#f5c2bd;margin-bottom:14px"><b class="no">לא מספיק:</b> "תודה, נהניתי לעבוד על הפרויקט."</div>
+      <div class="card pop" style="--d:2.8s;background:#e8f5e9;border-color:#b7dfb9"><b class="yes">כן:</b> "בהתחלה שמרתי סיסמאות כמו שהן. כשלמדתי על גיבוב הבנתי למה זה מסוכן, ושיניתי את..."</div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:3.3s"><b>בינה מלאכותית:</b> מציינים איפה נעזרתם בה, ומצרפים את השיחות כנספח.</div>
+</section>
+
+<!-- 15 ביבליוגרפיה ונספחים -->
+<section class="slide">
+  <h2>פרקים 8 ו-9: מקורות ונספחים</h2>
+  <p class="sub">מאיפה למדתם, וכל הקוד של הפרויקט</p>
+  <div class="row">
+    <div class="col">
+      <div class="card in" style="--d:.2s"><b>ביבליוגרפיה בכללי APA:</b> אתרים, מאמרים, ספרים, סרטונים.</div>
+      <pre class="in" style="--d:.6s;margin-top:12px;font-size:15px;white-space:pre-wrap">Microsoft. (2025). <span class="s">ASP.NET Core Blazor</span>.
+Microsoft Learn. https://learn.microsoft.com/aspnet/core/blazor</pre>
+    </div>
+    <div class="col">
+      <div class="card in" style="--d:1.2s;margin-bottom:12px"><b>נספחים:</b> הקוד של <b>כל</b> המחלקות, כולל דפי התצוגה, עם הערות תיעוד.</div>
+      <div class="row" style="gap:12px">
+        <div class="col card pop" style="--d:1.8s;text-align:center;background:#e8f5e9;border-color:#b7dfb9"><b class="yes">כטקסט</b><br>מעתיקים את הקוד</div>
+        <div class="col card shake" style="--d:2.3s;text-align:center;background:#fdecea;border-color:#f5c2bd"><b class="no">לא כתמונה</b><br>צילום מסך של קוד</div>
+      </div>
+    </div>
+  </div>
+  <div class="remember in" style="--d:2.9s"><b>10% מהציון</b> רק על נספחי הקוד, אם הם מסודרים וכתובים כטקסט.</div>
+</section>
+
+<!-- 16 ניסוח לדוגמה -->
+<section class="slide">
+  <h2>איך כותבים הסבר בתיק? דוגמה</h2>
+  <p class="sub">כל בחירה טכנולוגית בפרויקט מסבירים בשלושה חלקים: מה, למה, ואיפה</p>
+  <div class="in" style="--d:.2s;font-size:17px;color:var(--muted);margin-bottom:6px">פסקה לדוגמה מתוך התיק:</div>
+  <div style="font-size:22px;line-height:1.6">
+    <div class="in" style="--d:.6s;background:#fff8e1;border-right:8px solid #ffca28;border-radius:8px;padding:10px 18px;margin-bottom:8px"><b style="color:#b26a00">מה:</b> הפרויקט מעביר נתונים בין האתר לבין שירות הרשת בפורמט JSON.</div>
+    <div class="in" style="--d:1.6s;background:#eaf2ff;border-right:8px solid #7fb0ff;border-radius:8px;padding:10px 18px;margin-bottom:8px"><b style="color:#1e6fd9">למה:</b> בחרנו ב-JSON ולא ב-XML כי הוא קצר וקל לקריאה, ו-<span dir="ltr">C#</span> הופך אותו לעצם בלי קוד נוסף.</div>
+    <div class="in" style="--d:2.6s;background:#e8f5e9;border-right:8px solid #81c784;border-radius:8px;padding:10px 18px"><b style="color:var(--ok)">איפה:</b> כשמשתמש נרשם, הפרטים שלו נשלחים מדף ההרשמה ל-API כ-JSON.</div>
+  </div>
+  <div class="remember in" style="--d:3.8s"><b>הטון:</b> משפטים קצרים, עובדות על הפרויקט שלכם, בלי מילים גדולות.</div>
+</section>
+<style>
+.slide.active .hlb{animation:hlb 1s both;animation-delay:var(--d,0s);border-radius:4px}
+.slide.active .hlg{animation:hlg 1s both;animation-delay:var(--d,0s);border-radius:4px}
+@keyframes hlb{0%{background:transparent}30%{background:rgba(127,176,255,.55)}100%{background:rgba(127,176,255,.25)}}
+@keyframes hlg{0%{background:transparent}30%{background:rgba(129,199,132,.6)}100%{background:rgba(129,199,132,.28)}}
+</style>
+
+<!-- הרחבות נוספות לבונוס -->
+<section class="slide">
+  <h2>רוצים יותר? הרחבות שעוד לא למדנו</h2>
+  <p class="sub">מתוך רשימת משרד החינוך. כל אחת מהן יכולה להוסיף לפרויקט שלכם ערך ובונוס</p>
+  <style>
+  .xg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .xg .card{font-size:17px;padding:10px 14px;line-height:1.45}
+  .xg .card b{display:block;font-size:19px;margin-bottom:2px}
+  .tg{font-size:13px;font-weight:700;border-radius:10px;padding:1px 8px;color:#fff;margin-right:6px;vertical-align:middle}
+  </style>
+  <div class="xg">
+    <div class="card pop" style="--d:.2s"><b>user control <span class="tg b-model">8</span></b>רכיב Razor שחוזר על עצמו, עם פרמטרים</div>
+    <div class="card pop" style="--d:.35s"><b>ירושה בדפים <span class="tg b-model">8</span></b>מחלקת בסיס שכתבתם, שהדפים יורשים ממנה</div>
+    <div class="card pop" style="--d:.5s"><b>אירועים ו-delegate <span class="tg b-model">8</span></b><span dir="ltr">EventCallback</span> בין רכיבים, או אירוע משלכם</div>
+    <div class="card pop" style="--d:.65s"><b>הצפנה <span class="tg b-model">8</span></b>נתון רגיש שמצפינים ומפענחים בחזרה</div>
+    <div class="card pop" style="--d:.8s"><b>מפות <span class="tg b-model">8</span></b>הצגת מיקום על מפה</div>
+    <div class="card pop" style="--d:.95s"><b>בינה מלאכותית <span class="tg" style="background:#b26a00">7</span></b>כל נתיב AI נחשב כהרחבה מסעיף 8</div>
+    <div class="card pop" style="--d:1.1s"><b>משחק מרובה משתמשים <span class="tg b-model">8</span></b>כמה שחקנים בזמן אמת</div>
+    <div class="card pop" style="--d:1.25s"><b>שירות רשת חיצוני <span class="tg b-dal">9</span></b>מזג אוויר, חגים, שליחת מייל</div>
+    <div class="card pop" style="--d:1.4s"><b>טיימרים <span class="tg b-dal">9</span></b>ספירה לאחור, רענון אוטומטי, ניתוק אחרי זמן</div>
+    <div class="card pop" style="--d:1.55s"><b>רכיבי חומרה <span class="tg b-dal">9</span></b>למשל צילום תמונה במצלמה</div>
+    <div class="card pop" style="--d:1.7s"><b>value converter <span class="tg b-dal">9</span></b>מחלקה שממירה ערך לתצוגה</div>
+    <div class="card pop" style="--d:1.85s;border-color:var(--view)"><b>פלטפורמה נוספת</b>לקוח WinForms, WPF או MAUI על אותו API</div>
+  </div>
+  <div class="remember in" style="--d:2.5s"><b>בונוס עד 10 נקודות:</b> אלגוריתם מתקדם או מבנה נתונים מורכב, ידע מתחום אחר, בינה מלאכותית, או כמה רמות בפרויקט.</div>
+</section>
+
+<!-- 17 מתחילים היום -->
+<section class="slide">
+  <h2>מתחילים היום: שלד התיק</h2>
+  <p class="sub">בסוף השיעור יש לכם מסמך עם מבנה מלא. את התוכן ממלאים לאורך השנה</p>
+  <ol class="pts" style="font-size:22px;line-height:1.7">
+    <li class="in" style="--d:.2s">פותחים Google Doc בשם "תיק פרויקט, שם הפרויקט, שם התלמיד" <span class="tick pop" style="--d:.6s">✓</span></li>
+    <li class="in" style="--d:.7s">גופן David או Arial בגודל 12, כותרת עליונה ומספרי עמודים בתחתית <span class="tick pop" style="--d:1.1s">✓</span></li>
+    <li class="in" style="--d:1.2s">דף שער עם שמונת הפרטים <span class="tick pop" style="--d:1.6s">✓</span></li>
+    <li class="in" style="--d:1.7s">תשעת הפרקים כ"כותרת 1", והסעיפים כ"כותרת 2" <span class="tick pop" style="--d:2.1s">✓</span></li>
+    <li class="in" style="--d:2.2s">מוסיפים תוכן עניינים אוטומטי אחרי השער <span class="tick pop" style="--d:2.6s">✓</span></li>
+    <li class="in" style="--d:2.7s">מעבירים את מסמך הייזום לפרקים 1 ו-2 <span class="tick pop" style="--d:3.1s">✓</span></li>
+  </ol>
+  <div class="remember in" style="--d:3.6s"><b>החומרים:</b> במאגר EmetGuard, בפרק "תיק הפרויקט": הנחיות משרד החינוך וקובץ ניסוחים לדוגמה, כ-PDF.</div>
+</section>
+
+
+<style>
+/* הסבר לשקף: מופיע בלחיצה נוספת על רווח, לפני המעבר לשקף הבא */
+.notes{position:absolute;right:60px;left:60px;bottom:40px;z-index:5;background:#1d2433;color:#fff;border-radius:12px;padding:16px 22px 16px 22px;font-size:23px;line-height:1.55;box-shadow:0 10px 30px rgba(10,15,30,.35);border-right:8px solid #ffca28;display:none}
+.notes.show{display:block;animation:fadeUp .45s both}
+.notes b.lbl{color:#ffca28;margin-left:6px}
+.notes code{background:rgba(255,255,255,.14);color:#fff}
+html:not(.js) .notes{display:block;position:relative;right:auto;left:auto;bottom:auto;margin-top:16px}
+</style>
+</div>
+
+<div id="nav">
+  <button id="prev">הקודם ▶</button>
+  <button id="replay">↻ הפעל שוב</button>
+  <button id="next">◀ הבא</button>
+</div>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+  var slides = document.querySelectorAll('.slide');
+  var stage = document.getElementById('stage');
+  var bar = document.getElementById('bar');
+  var current = 0;
+
+  var notes = [
+    'היום נדבר על תיק הפרויקט: מה הוא, ולמה הוא כל כך חשוב לציון שלכם.',
+    'ניסיון העבר מלמד שהבוחן קורא את התיק לפני שהוא פוגש אתכם. תיק מעולה לפרויקט מעולה עוזר לו לגבש דעה וציון ראשוני עוד לפני המפגש. זו הדרך שלנו להשפיע על הציון מראש.',
+    'שימוש מופרז בבינה מלאכותית לכתיבת התיק שקוף לבוחן: מילים גדולות וכלליות, סגנון שלא נשמע כמו תלמיד, ולפעמים תיאור של דברים שאין בפרויקט. זה בדרך כלל פוגע ברושם ובציון. ובבחינה שואלים על מה שכתוב בתיק.',
+    'היום פותחים פרק חדש: תיק הפרויקט. זה הספר שמתאר את הפרויקט שלכם, ויש בו תשעה פרקים קבועים.',
+    'הבוחן החיצוני פוגש את הפרויקט קודם כל דרך התיק. בבחינה מציגים את הקוד, את הפרויקט עובד ואת התיק. התיק מוגש ב-1.3.2027. הבחינה הפנימית בשבוע הראשון של אפריל, והחיצונית בדרך כלל בסוף מאי או בתחילת יוני. מתחילים לכתוב כבר עכשיו.',
+    'התיק הוא 20% מציון הפרויקט, ומשרד החינוך בודק אותו לפי מחוון: 15% על המראה ו-85% על התוכן. הפרקים הכבדים הם הארכיטקטורה והמימוש, 15% כל אחד.',
+    'המראה שווה 15%, וקל לקבל את כולם: גופן אחיד, כותרת עליונה, מספרי עמודים, ותוכן עניינים שנבנה לבד מהסגנונות "כותרת 1" ו"כותרת 2".',
+    'בשער יש שמונה פרטים שחייבים להופיע. מעבר לזה אפשר לעצב איך שרוצים.',
+    'אלה תשעת הפרקים, תמיד באותו סדר. פרקים 1 ו-2 כבר התחלתם במסמך הייזום. פרקים 3 עד 5 מסבירים את הקוד, ושם רוב הנקודות.',
+    'במבוא מסבירים מה הפרויקט, למי הוא מיועד ולמה בחרתם בו. מוסיפים את המטרות, את הטכנולוגיות שבחרתם, ואת האתגרים שפגשתם.',
+    'בניתוח המערכת משווים בין המצב היום, בלי המערכת, לבין המצב אחרי שהמערכת קיימת. התרשימים מראים את זה: ERD, עץ תהליכים, UseCase ו-DFD-0.',
+    'בפרק בסיס הנתונים מציגים תרשים של הטבלאות והקשרים, ומסבירים כל טבלה וכל שדה. חובה לפחות טבלת קישור אחת, כזו שמחברת רבים לרבים.',
+    'בצד השרת עוברים שכבה אחרי שכבה: Model, DAL ו-API. לכל שכבה תרשים, קוד נבחר והסבר. ב-API חובה להראות שליפה, הוספה, עדכון ומחיקה.',
+    'בצד הלקוח מציירים איך עוברים בין הדפים, ומסבירים כל דף ואת הקוד שלו. חובה לפחות שני סוגי משתמשים, וכל אחד רואה רק את מה שמותר לו.',
+    'המדריך למשתמש נכתב בשביל מי שמשתמש באתר, בלי קוד. לכל מסך צילום, שם, תפקיד והסבר על כל כפתור ושדה.',
+    'משרד החינוך מחייב לפחות שלוש הרחבות, אבל אנחנו מטמיעים בפרויקט את כל ההרחבות שבטבלה. כולן כבר מופיעות ב-EmetGuard. בתיק מסבירים כל הרחבה ומראים את הקוד שלה.',
+    'ברפלקציה כותבים מה באמת למדתם ומה הייתם עושים אחרת. משפט כמו "נהניתי לעבוד" לא מספיק. אם נעזרתם בבינה מלאכותית, מציינים איפה ומצרפים את השיחות.',
+    'בביבליוגרפיה רושמים את המקורות לפי כללי APA. בנספחים מצרפים את כל הקוד כטקסט ולא כצילום מסך, כולל דפי התצוגה.',
+    'כל בחירה טכנולוגית מסבירים בשלושה חלקים: מה בחרנו, למה בחרנו בזה, ואיפה זה מופיע בפרויקט. בדוגמה: JSON, כי הוא קצר וקל לקריאה, ורואים אותו כשדף ההרשמה שולח את הפרטים ל-API.',
+    'אלה הרחבות מרשימת משרד החינוך שעוד לא למדנו. מי שרוצה יכול להוסיף אחת או יותר לפרויקט, ולקבל עליהן ערך ובונוס. המספר ליד כל הרחבה הוא הסעיף שלה במחוון. בינה מלאכותית היא סעיף 7, וכל נתיב בו נחשב כהרחבה מסעיף 8.',
+    'עד סוף השיעור בונים את השלד: שער, תוכן עניינים, ותשעה פרקים ריקים עם הכותרות הנכונות. את התוכן ממלאים לאורך השנה.'
+  ];
+
+  slides.forEach(function(s, i){
+    var n = document.createElement('div');
+    n.className = 'num';
+    n.textContent = (i + 1) + ' / ' + slides.length;
+    s.appendChild(n);
+
+    if (i < notes.length) {
+      var a = document.createElement('aside');
+      a.className = 'notes';
+      a.innerHTML = '<b class="lbl">הסבר:</b>' + notes[i];
+      s.appendChild(a);
+    }
+  });
+
+  function fit(){
+    var scale = Math.min(window.innerWidth / 1320, (window.innerHeight - 50) / 760);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
+    stage.style.marginTop = '-15px';
+  }
+
+  function getNotes(){
+    return slides[current].querySelector('.notes');
+  }
+
+  function show(i){
+    if (i < 0 || i >= slides.length) { return; }
+    var old = getNotes();
+    if (old) { old.classList.remove('show'); }
+    slides[current].classList.remove('active');
+    current = i;
+    var s = slides[current];
+    void s.offsetWidth;
+    s.classList.add('active');
+    bar.style.width = ((current + 1) / slides.length * 100) + '%';
+    try { history.replaceState(null, '', '#' + (current + 1)); } catch (e) {}
+  }
+
+  // קדימה: אם ההסבר עוד לא מוצג, מציגים אותו. אם כבר מוצג, עוברים לשקף הבא
+  function forward(){
+    var n = getNotes();
+    if (n && !n.classList.contains('show')) {
+      n.classList.add('show');
+      return;
+    }
+    show(current + 1);
+  }
+
+  // אחורה: אם ההסבר מוצג, מסתירים אותו. אחרת חוזרים לשקף הקודם
+  function backward(){
+    var n = getNotes();
+    if (n && n.classList.contains('show')) {
+      n.classList.remove('show');
+      return;
+    }
+    show(current - 1);
+  }
+
+  function replay(){
+    var s = slides[current];
+    var n = getNotes();
+    if (n) { n.classList.remove('show'); }
+    s.classList.remove('active');
+    void s.offsetWidth;
+    s.classList.add('active');
+  }
+
+  document.getElementById('next').onclick = forward;
+  document.getElementById('prev').onclick = backward;
+  document.getElementById('replay').onclick = replay;
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); forward(); }
+    if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); backward(); }
+    if (e.key === 'r' || e.key === 'R' || e.key === 'ר') { replay(); }
+    if (e.key === 'Home') { show(0); }
+    if (e.key === 'End') { show(slides.length - 1); }
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  var start = parseInt((location.hash || '#1').slice(1), 10) - 1;
+  if (isNaN(start)) { start = 0; }
+  slides[0].classList.add('active');
+  show(start);
+})();
+</script>
+</body>
+</html>
