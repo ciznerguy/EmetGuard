@@ -310,6 +310,28 @@ WHERE TABLE_SCHEMA = DATABASE()
   <pre class="pop" style="--d:4.6s;margin-top:16px;font-size:17px;display:inline-block"><span class="s">"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U..."</span></pre>
 </section>
 
+<!-- 8ב למה לא מחרוזת -->
+<section class="slide">
+  <h2>למה לא לשמור את התמונה כמחרוזת?</h2>
+  <p class="sub">דווקא המחרוזת בזבזנית. גם אות נשמרת כבייט, ו-Base64 הופך כל 3 בייטים ל-4 אותיות</p>
+  <table class="t in" style="--d:.2s;margin-top:6px">
+    <tr><th style="width:280px">איך שומרים</th><th>תמונה של 20,000 בייטים תופסת</th></tr>
+    <tr>
+      <td><b>BLOB</b>, הבייטים עצמם</td>
+      <td><div style="display:flex;align-items:center;gap:14px"><div class="grow" style="--d:.8s;height:26px;width:450px;border-radius:6px;background:var(--ok)"></div><b>20,000</b></div></td>
+    </tr>
+    <tr>
+      <td><b>מחרוזת</b> Base64</td>
+      <td><div style="display:flex;align-items:center;gap:14px"><div class="grow" style="--d:1.4s;height:26px;width:600px;border-radius:6px;background:var(--bad)"></div><b>26,668</b> <span class="pop" style="--d:2.2s;color:var(--bad);font-weight:700">שליש יותר</span></div></td>
+    </tr>
+  </table>
+  <div class="row" style="margin-top:22px">
+    <div class="col card in" style="--d:2.6s"><b>עבודה מיותרת:</b> במחרוזת צריך להמיר לטקסט בכל שמירה, וחזרה לבייטים בכל שליפה. ב-BLOB אין שום המרה בבסיס הנתונים.</div>
+    <div class="col card in" style="--d:3.0s"><b>פירוש מיותר:</b> בסיס הנתונים מתייחס למחרוזת כאל טקסט, ויודע לחפש בה ולמיין אותה. בתמונה אין בזה צורך.</div>
+  </div>
+  <div class="remember in" style="--d:3.6s"><b>ושאלה אחרת:</b> באתר עם הרבה תמונות גדולות שומרים קבצים בשירות אחסון, ובטבלה רק כתובת. אצלנו התמונה קטנה ואחת לכל משתמש, לכן BLOB.</div>
+</section>
+
 <!-- 9 API -->
 <section class="slide">
   <h2>שתי נקודות קצה ב-API</h2>
@@ -491,6 +513,15 @@ selectedImage = memory.ToArray();
   <div class="remember in" style="--d:2.3s"><b>המדריך המלא:</b> Release "גרסה 13" במאגר EmetGuard, או הקישור בשורה 13 ב-README.</div>
 </section>
 
+
+<style>
+/* הסבר לשקף: מופיע בלחיצה נוספת על רווח, לפני המעבר לשקף הבא */
+.notes{position:absolute;right:60px;left:60px;bottom:40px;z-index:5;background:#1d2433;color:#fff;border-radius:12px;padding:16px 22px 16px 22px;font-size:23px;line-height:1.55;box-shadow:0 10px 30px rgba(10,15,30,.35);border-right:8px solid #ffca28;display:none}
+.notes.show{display:block;animation:fadeUp .45s both}
+.notes b.lbl{color:#ffca28;margin-left:6px}
+.notes code{background:rgba(255,255,255,.14);color:#fff}
+html:not(.js) .notes{display:block;position:relative;right:auto;left:auto;bottom:auto;margin-top:16px}
+</style>
 </div>
 
 <div id="nav">
@@ -507,11 +538,38 @@ selectedImage = memory.ToArray();
   var bar = document.getElementById('bar');
   var current = 0;
 
+  // ההסבר של כל שקף, לפי הסדר. מוצג בלחיצה נוספת על רווח
+  var notes = [
+    'היום נלמד איך שומרים תמונה בתוך בסיס הנתונים, ואיך מוציאים אותה משם ומציגים אותה באתר.',
+    'אחרי הכניסה יש עיגול בראש כל דף: התמונה של המשתמש, או האות הראשונה של שם המשתמש. לחיצה על העיגול פותחת תפריט. החידוש הוא שהתמונה נשמרת בתוך טבלת המשתמשים.',
+    'בשביל המחשב, תמונה היא רשימה ארוכה של מספרים קטנים, כל אחד בין 0 ל-255. כל מספר כזה נקרא בית. ב-C# רשימה כזו נקראת <code>byte[]</code>.',
+    'BLOB הוא סוג עמודה ששומר בתים. בסיס הנתונים לא יודע שזו תמונה: הוא שומר ומחזיר בדיוק את מה שקיבל. בחרנו <code>MEDIUMBLOB</code>, שמספיק לתמונה.',
+    'אפשר לשמור את התמונה בטבלה, או לשמור קובץ בתיקייה ובטבלה רק את הכתובת שלו. בחרנו בטבלה: התמונה קטנה, הכל במקום אחד, ובשרת Render קבצים בתיקייה נמחקים בכל פרסום מחדש.',
+    'מוסיפים לטבלה עמודה בשם <code>ProfileImage</code>, שמותר להשאיר ריקה. בבסיס נתונים קיים הטבלה כבר שם ולא משתנה, ולכן בודקים אם העמודה חסרה ומוסיפים אותה עם <code>ALTER TABLE</code>.',
+    'אלה שאילתות רגילות, <code>UPDATE</code> ו-<code>SELECT</code>. רק הערך הוא מערך של בתים. כשאין תמונה: <code>null</code> אומר שאין משתמש כזה, ו-<code>DBNull.Value</code> אומר שיש משתמש בלי תמונה.',
+    'בין האתר ל-API עובר טקסט, ובתים אי אפשר לשים בתוך טקסט. Base64 הופך כל 3 בתים ל-4 תווים רגילים, אותיות וספרות. את ההמרה המערכת עושה לבד.',
+    'אפשר לשמור תמונה כמחרוזת, אבל זה בזבזני: כל 3 בייטים הופכים ל-4 אותיות, והתמונה גדלה בשליש. BLOB שומר את הבייטים עצמם, בלי המרות ובלי מקום מיותר.',
+    'שתי כתובות ב-API. הראשונה מחזירה את התמונה, או 404 אם אין תמונה. השנייה שומרת תמונה, ודוחה תמונה ריקה או גדולה מ-1MB.',
+    'המשתמש בוחר קובץ, והדפדפן מקטין אותו: 5MB מהטלפון יוצאים בערך 20KB. הקובץ הופך למערך בתים, עובר כטקסט ל-API ונשמר בטבלה.',
+    'בדרך חזרה התמונה עוברת מהטבלה, דרך ה-API, לאתר. תגית img מקבלת כתובת ולא בתים, ולכן בונים כתובת <code>data:</code> שהתמונה עצמה כתובה בתוכה.',
+    'בחירת תמונה רק מציגה אותה. אפשר לבחור תמונה אחרת או לבטל, ובבסיס הנתונים לא משתנה כלום עד הלחיצה על "שמירת התמונה".',
+    'משתנה אחד, <code>menuOpen</code>, זוכר אם התפריט פתוח, וכל לחיצה על העיגול הופכת אותו. שימו לב: ה-API עוד לא בודק מי שולח את הבקשה, ולכן אפשר להחליף תמונה של משתמש אחר.',
+    'נסו לענות על כל שאלה בעצמכם לפני שקוראים את התשובה שבטבלה.',
+    'אותם שלבים בפרויקט שלכם: עמודה בטבלה, שמירה ושליפה ב-DAL, שתי כתובות ב-API, דף שמציג את התמונה לפני השמירה, והצגה עם כתובת <code>data:</code>.'
+  ];
+
   slides.forEach(function(s, i){
     var n = document.createElement('div');
     n.className = 'num';
     n.textContent = (i + 1) + ' / ' + slides.length;
     s.appendChild(n);
+
+    if (i < notes.length) {
+      var a = document.createElement('aside');
+      a.className = 'notes';
+      a.innerHTML = '<b class="lbl">הסבר:</b>' + notes[i];
+      s.appendChild(a);
+    }
   });
 
   function fit(){
@@ -520,8 +578,14 @@ selectedImage = memory.ToArray();
     stage.style.marginTop = '-15px';
   }
 
+  function getNotes(){
+    return slides[current].querySelector('.notes');
+  }
+
   function show(i){
     if (i < 0 || i >= slides.length) { return; }
+    var old = getNotes();
+    if (old) { old.classList.remove('show'); }
     slides[current].classList.remove('active');
     current = i;
     var s = slides[current];
@@ -531,20 +595,42 @@ selectedImage = memory.ToArray();
     try { history.replaceState(null, '', '#' + (current + 1)); } catch (e) {}
   }
 
+  // קדימה: אם ההסבר עוד לא מוצג, מציגים אותו. אם כבר מוצג, עוברים לשקף הבא
+  function forward(){
+    var n = getNotes();
+    if (n && !n.classList.contains('show')) {
+      n.classList.add('show');
+      return;
+    }
+    show(current + 1);
+  }
+
+  // אחורה: אם ההסבר מוצג, מסתירים אותו. אחרת חוזרים לשקף הקודם
+  function backward(){
+    var n = getNotes();
+    if (n && n.classList.contains('show')) {
+      n.classList.remove('show');
+      return;
+    }
+    show(current - 1);
+  }
+
   function replay(){
     var s = slides[current];
+    var n = getNotes();
+    if (n) { n.classList.remove('show'); }
     s.classList.remove('active');
     void s.offsetWidth;
     s.classList.add('active');
   }
 
-  document.getElementById('next').onclick = function(){ show(current + 1); };
-  document.getElementById('prev').onclick = function(){ show(current - 1); };
+  document.getElementById('next').onclick = forward;
+  document.getElementById('prev').onclick = backward;
   document.getElementById('replay').onclick = replay;
 
   document.addEventListener('keydown', function(e){
-    if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(current + 1); }
-    if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); show(current - 1); }
+    if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); forward(); }
+    if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); backward(); }
     if (e.key === 'r' || e.key === 'R' || e.key === 'ר') { replay(); }
     if (e.key === 'Home') { show(0); }
     if (e.key === 'End') { show(slides.length - 1); }
