@@ -39,6 +39,16 @@
 | Remote DB | בסיס נתונים MySQL בענן (TiDB Cloud), ובחירה בקוד בין השרת המקומי לשרת בענן | [מדריך Remote DB](enrichment/remote-db-guide.pdf) |
 | Website Hosting | פרסום האתר באינטרנט ב-Render עם Docker. האתר של פרויקט הדוגמה: [emetguard.onrender.com](https://emetguard.onrender.com) | [מדריך Website Hosting](enrichment/website-hosting-guide.pdf) |
 
+## תיק הפרויקט
+
+הספר שמתאר את הפרויקט שלכם. הבוחן קורא אותו לפני הבחינה, ולכן תיק מסודר וברור משפיע על הציון עוד לפני המפגש. **מועד הגשה: 1.3.2027.**
+
+| חומר | מה יש בו |
+|---|---|
+| [מצגת: תיק פרויקט, מה ולמה](https://ciznerguy.github.io/EmetGuard/book.html) | מבנה התיק, איך בודקים אותו, ההרחבות, ואיך מתחילים |
+| [הנחיות משרד החינוך לכתיבת תיק פרויקט](project-book/project-book-guidelines.pdf) | המסמך הרשמי: השער, מבנה הספר וכל הפרקים |
+| [ניסוחים לדוגמה לתיק הפרויקט](project-book/project-book-wording.pdf) | פסקאות לדוגמה מתוך תיק הפרויקט של EmetGuard |
+
 ## נספחים
 
 הסברים מורחבים על נושאים שפגשנו בדרך. ליד כל נספח מצוין באיזו גרסה פגשנו את הנושא לראשונה.
